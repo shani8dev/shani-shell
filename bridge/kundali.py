@@ -93,8 +93,15 @@ def data(action, when, lat, lon, year=None):
         return {"error": f"Unknown calculation: {action}"}
     return kundali_engine.compute_data(
         action,
-        dict({"action": action, "datetime": _stamp(when), "latitude": lat, "longitude": lon},
-             **({"year": int(year)} if year else {})),
+        dict(
+            {
+                "action": action,
+                "datetime": _stamp(when),
+                "latitude": lat,
+                "longitude": lon,
+            },
+            **({"year": int(year)} if year else {}),
+        ),
         astronomy,
     )
 
@@ -143,15 +150,39 @@ def kundali(datetime_str, lat, lon):
             }
             for p in chart.get("planets", [])
         ]
-        chart["navamsa_ascendant"] = astro.SIGNS[int(astro.varga_longitude(chart["ascendant"], "D9") / 30) % 12]
+        chart["navamsa_ascendant"] = astro.SIGNS[
+            int(astro.varga_longitude(chart["ascendant"], "D9") / 30) % 12
+        ]
         # every divisional chart: the ascendant's and each planet's sign
         sign = lambda lon, d: astro.SIGNS[int(astro.varga_longitude(lon, d) / 30) % 12]
         chart["vargas_all"] = {
-            d: {"ascendant": sign(chart["ascendant"], d),
-                "planets": {p["name"]: sign(p["sidereal_longitude"], d) for p in chart.get("planets", [])}}
-            for d in ("D1", "D2", "D3", "D4", "D7", "D9", "D10", "D12", "D16", "D20", "D24", "D27", "D30", "D40", "D45", "D60")
+            d: {
+                "ascendant": sign(chart["ascendant"], d),
+                "planets": {
+                    p["name"]: sign(p["sidereal_longitude"], d)
+                    for p in chart.get("planets", [])
+                },
+            }
+            for d in (
+                "D1",
+                "D2",
+                "D3",
+                "D4",
+                "D7",
+                "D9",
+                "D10",
+                "D12",
+                "D16",
+                "D20",
+                "D24",
+                "D27",
+                "D30",
+                "D40",
+                "D45",
+                "D60",
+            )
         }
-    chart["text"] = kundali_engine.compute(
+    base_text = kundali_engine.compute(
         {
             "action": "kundali",
             "datetime": stamp,
@@ -160,6 +191,8 @@ def kundali(datetime_str, lat, lon):
         },
         astro,
     )
+    # One self-contained report: base chart plus every catalog in full.
+    chart["text"] = kundali_engine.full_kundali_text(chart, base_text)
     return chart
 
 

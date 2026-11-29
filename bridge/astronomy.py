@@ -21,6 +21,17 @@ from __future__ import annotations
 import math
 from datetime import datetime, timezone
 
+# Pure rule modules. They never import astronomy, so there is no import cycle.
+import jyotish_arishta
+import jyotish_bphs
+import jyotish_defects
+import jyotish_functional
+import jyotish_kp_defects
+import jyotish_lal_kitab_extra
+import jyotish_phaladeepika
+import jyotish_uttara
+import jyotish_varga_defects
+
 SIGNS = [
     "Aries",
     "Taurus",
@@ -981,6 +992,542 @@ MOOLATRIKONA = {
     "Saturn": "Aquarius",
 }
 
+#: Lord of each sign, for house-lordship rules (BPHS / Phaladeepika).
+SIGN_RULERS = {
+    "Aries": "Mars",
+    "Taurus": "Venus",
+    "Gemini": "Mercury",
+    "Cancer": "Moon",
+    "Leo": "Sun",
+    "Virgo": "Mercury",
+    "Libra": "Venus",
+    "Scorpio": "Mars",
+    "Sagittarius": "Jupiter",
+    "Capricorn": "Saturn",
+    "Aquarius": "Saturn",
+    "Pisces": "Jupiter",
+}
+
+#: Names of the five Pancha Mahapurusha yogas (Phaladeepika).
+MAHAPURUSHA_NAMES = {
+    "Mars": "Ruchaka",
+    "Mercury": "Bhadra",
+    "Jupiter": "Hamsa",
+    "Venus": "Malavya",
+    "Saturn": "Sasa",
+}
+
+
+def _sign_house(sign: str, start_sign: str) -> int:
+    """Whole-sign house number of ``sign`` counted from ``start_sign``."""
+    return ((SIGNS.index(sign) - SIGNS.index(start_sign)) % 12) + 1
+
+
+#: BPHS 37: the Sun and the nodes are not counted around the Moon.
+MOON_YOGA_EXCLUDED = frozenset({"Moon", "Sun", "Rahu", "Ketu"})
+
+#: Functional benefics by lagna (Phaladeepika I / Raman), for strict Gaja Kesari.
+FUNCTIONAL_BENEFICS = {
+    "Aries": ("Jupiter", "Sun", "Mars"),
+    "Taurus": ("Saturn", "Mercury", "Sun"),
+    "Gemini": ("Venus", "Mercury", "Saturn"),
+    "Cancer": ("Mars", "Jupiter", "Moon"),
+    "Leo": ("Mars", "Jupiter", "Sun"),
+    "Virgo": ("Venus", "Mercury"),
+    "Libra": ("Saturn", "Mercury"),
+    "Scorpio": ("Jupiter", "Moon", "Sun"),
+    "Sagittarius": ("Mars", "Sun", "Mercury"),
+    "Capricorn": ("Venus", "Mercury"),
+    "Aquarius": ("Venus", "Saturn"),
+    "Pisces": ("Moon", "Mars", "Jupiter"),
+}
+
+#: Sign offsets for classical aspects, counted from the aspecting planet.
+_ASPECT_OFFSETS = {
+    "Mars": (4, 7, 8),
+    "Jupiter": (5, 7, 9),
+    "Saturn": (3, 7, 10),
+}
+
+
+def _tag(source: str, confidence: str) -> str:
+    """Provenance suffix: source and confidence."""
+    return f"source: {source}; confidence: {confidence}"
+
+
+def _aspects_sign(planet: dict, target_sign: str) -> bool:
+    """True when ``planet`` conjoins or aspects ``target_sign``."""
+    distance = (SIGNS.index(target_sign) - SIGNS.index(planet["sign"])) % 12 + 1
+    return distance == 1 or distance in _ASPECT_OFFSETS.get(planet["name"], (7,))
+
+
+def _linked(a: dict, b: dict) -> str | None:
+    """conjunction / exchange / mutual aspect between two planets."""
+    if a["sign"] == b["sign"]:
+        return "conjunction"
+    if a["sign"] == SIGN_RULERS.get(b["sign"]) and b["sign"] == SIGN_RULERS.get(
+        a["sign"]
+    ):
+        return "exchange"
+    if _aspects_sign(a, b["sign"]) and _aspects_sign(b, a["sign"]):
+        return "mutual aspect"
+    return None
+
+
+def _lagna_sign(planets: list, houses: list | None = None) -> str | None:
+    """Lagna sign from houses, else from a planet's whole-sign house number."""
+    if houses:
+        return houses[0]["sign"]
+    for p in planets:
+        if p.get("house"):
+            return SIGNS[(SIGNS.index(p["sign"]) - (p["house"] - 1)) % 12]
+    return None
+
+
+def classical_yogas(planets: list, houses: list | None = None) -> list:
+    """Named yogas that need house lordships (BPHS / Phaladeepika).
+
+    Covers Neecha Bhanga Raja Yoga, the three Vipreet Raja Yogas (Harsha,
+    Sarala, Vimala), kendra-trikona Raja Yoga and Dhana Yoga. ``houses`` is
+    required: without a lagna there is no lordship to check. Returns stable
+    strings; the UI owns any translation.
+    """
+    if not houses or len(houses) < 12:
+        return []
+    result = []
+    start_sign = houses[0]["sign"]
+    by_name = {p["name"]: p for p in planets}
+
+    def house_of(planet: dict) -> int:
+        return _sign_house(planet["sign"], start_sign)
+
+    def sign_of_lord(lord: str) -> str | None:
+        p = by_name.get(lord)
+        return p["sign"] if p else None
+
+    def house_of_lord(lord: str) -> int | None:
+        p = by_name.get(lord)
+        return house_of(p) if p else None
+
+    def in_kendra(sign: str, from_sign: str) -> bool:
+        return ((SIGNS.index(sign) - SIGNS.index(from_sign)) % 12) in (0, 3, 6, 9)
+
+    moon = by_name.get("Moon")
+    moon_sign = moon["sign"] if moon else None
+
+    # Neecha Bhanga: the dispositor or the lord of the exaltation sign sits
+    # in a kendra from the lagna or the Moon. The Moon counts only from lagna.
+    for p in planets:
+        name = p["name"]
+        if planet_dignity(name, p["sign"]) != "Debilitated":
+            continue
+        helpers = [
+            SIGN_RULERS.get(p["sign"]),
+            SIGN_RULERS.get(EXALTATION.get(name, "")),
+        ]
+        for helper in helpers:
+            if not helper:
+                continue
+            hsign = sign_of_lord(helper)
+            if not hsign:
+                continue
+            if in_kendra(hsign, start_sign) or (
+                helper != "Moon" and moon_sign and in_kendra(hsign, moon_sign)
+            ):
+                result.append(f"Neecha Bhanga Raja Yoga ({name}; {helper} in kendra)")
+                break
+
+    # Vipreet Raja Yoga: a dusthana lord in any dusthana.
+    for n, yoga in ((6, "Harsha"), (8, "Sarala"), (12, "Vimala")):
+        lord = SIGN_RULERS.get(houses[n - 1]["sign"])
+        h = house_of_lord(lord) if lord else None
+        if lord and h in (6, 8, 12):
+            result.append(f"{yoga} Yoga ({lord}, lord of the {n}th, in the {h}th)")
+
+    # Strict Viparita Raja Yoga (Uttara Kalamrita): the dusthana lord must be
+    # linked to the lord of the dusthana it occupies, and to no other one.
+    dusthana_lords = {n: SIGN_RULERS.get(houses[n - 1]["sign"]) for n in (6, 8, 12)}
+    for n, yoga in ((6, "Harsha"), (8, "Sarala"), (12, "Vimala")):
+        lord, h = dusthana_lords[n], house_of_lord(dusthana_lords[n])
+        if not lord or h not in (6, 8, 12):
+            continue
+        resident = dusthana_lords.get(h)
+        a, b = by_name.get(lord), by_name.get(resident) if resident else None
+        if not a or not b or resident == lord:
+            continue
+        how = _linked(a, b)
+        if not how:
+            continue
+        exclusive = True
+        for other, other_lord in dusthana_lords.items():
+            if other in (n, h) or not other_lord or other_lord == lord:
+                continue
+            other_p = by_name.get(other_lord)
+            if other_p and _linked(a, other_p):
+                exclusive = False
+                break
+        if exclusive:
+            result.append(
+                f"{yoga} Yoga (strict; {lord} + {resident}, {how}; "
+                f"{_tag('Uttara Kalamrita', 'medium')})"
+            )
+
+    # Raja Yoga: kendra lord joined with, exchanging with, or mutually
+    # aspecting a trikona lord. The 1st lord belongs to both groups.
+    aspects = {
+        "Mars": (4, 7, 8),
+        "Jupiter": (5, 7, 9),
+        "Saturn": (3, 7, 10),
+    }
+
+    def lords_for(hnums):
+        out = []
+        for n in hnums:
+            lord = SIGN_RULERS.get(houses[n - 1]["sign"])
+            if lord and lord not in out:
+                out.append(lord)
+        return out
+
+    def aspects_sign(lord: str, target: str) -> bool:
+        p = by_name.get(lord)
+        if not p:
+            return False
+        offsets = aspects.get(lord, (7,))
+        diff = (SIGNS.index(target) - SIGNS.index(p["sign"])) % 12 + 1
+        return diff in offsets
+
+    seen = set()
+    for k_lord in lords_for((1, 4, 7, 10)):
+        for t_lord in lords_for((1, 5, 9)):
+            if k_lord == t_lord:
+                continue
+            pair = tuple(sorted((k_lord, t_lord)))
+            if pair in seen:
+                continue
+            a, b = by_name.get(k_lord), by_name.get(t_lord)
+            if not a or not b:
+                continue
+            if house_of(a) == house_of(b):
+                how = "conjunction"
+            elif a["sign"] == SIGN_RULERS.get(b["sign"]) and b[
+                "sign"
+            ] == SIGN_RULERS.get(a["sign"]):
+                how = "exchange"
+            elif aspects_sign(k_lord, b["sign"]) and aspects_sign(t_lord, a["sign"]):
+                how = "mutual aspect"
+            else:
+                continue
+            seen.add(pair)
+            result.append(f"Raja Yoga ({k_lord} + {t_lord}, {how})")
+
+    # Dhana Yoga: a 2nd/11th lord joined with or exchanging signs with a
+    # 5th/9th lord.
+    for gain in lords_for((2, 11)):
+        for merit in lords_for((5, 9)):
+            if gain == merit:
+                continue
+            a, b = by_name.get(gain), by_name.get(merit)
+            if not a or not b:
+                continue
+            if house_of(a) == house_of(b):
+                result.append(f"Dhana Yoga ({gain} + {merit}, conjunction)")
+            elif a["sign"] == SIGN_RULERS.get(b["sign"]) and b[
+                "sign"
+            ] == SIGN_RULERS.get(a["sign"]):
+                result.append(f"Dhana Yoga ({gain} + {merit}, exchange)")
+
+    # Dharma Karmadhipati Yoga: the 9th and 10th lords linked (BPHS).
+    d9_lord = SIGN_RULERS.get(houses[8]["sign"])
+    d10_lord = SIGN_RULERS.get(houses[9]["sign"])
+    if d9_lord and d10_lord and d9_lord != d10_lord:
+        a, b = by_name.get(d9_lord), by_name.get(d10_lord)
+        if (
+            a
+            and b
+            and (
+                house_of(a) == house_of(b)
+                or a["sign"] == SIGN_RULERS.get(b["sign"])
+                and b["sign"] == SIGN_RULERS.get(a["sign"])
+                or aspects_sign(d9_lord, b["sign"])
+                and aspects_sign(d10_lord, a["sign"])
+            )
+        ):
+            result.append(f"Dharma Karmadhipati Yoga ({d9_lord} + {d10_lord})")
+
+    # Lakshmi Yoga: two named variants from different sources.
+    lagna_lord = SIGN_RULERS.get(start_sign)
+    lagna_p = by_name.get(lagna_lord) if lagna_lord else None
+    ninth_p = by_name.get(d9_lord) if d9_lord else None
+    strong_place = (1, 4, 7, 9, 10)
+    if lagna_p and ninth_p:
+        if (
+            planet_dignity(d9_lord, ninth_p["sign"]) in ("Own Sign", "Exalted")
+            and house_of(ninth_p) in strong_place
+            and planet_dignity(lagna_lord, lagna_p["sign"]) != "Debilitated"
+            and house_of(lagna_p) in strong_place
+        ):
+            result.append(
+                f"Lakshmi Yoga (9th lord rule; {_tag('Jataka Parijata VII', 'high')})"
+            )
+    venus = by_name.get("Venus")
+    if (
+        venus
+        and house_of(venus) in strong_place
+        and planet_dignity("Venus", venus["sign"]) in ("Own Sign", "Exalted")
+    ):
+        result.append(
+            f"Lakshmi Yoga (Venus rule; {_tag('BPHS 36 / Phaladeepika VI', 'medium')})"
+        )
+
+    # Saraswati Yoga: Jupiter, Venus and Mercury all in kendra/trikona.
+    if all(
+        by_name.get(n) and house_of(by_name[n]) in (1, 4, 7, 9, 10)
+        for n in ("Jupiter", "Venus", "Mercury")
+    ):
+        result.append("Saraswati Yoga (Jupiter, Venus, Mercury in kendra/trikona)")
+
+    # Guru Mangala Yoga: Jupiter and Mars joined or mutually aspecting.
+    jup, mar = by_name.get("Jupiter"), by_name.get("Mars")
+    if (
+        jup
+        and mar
+        and (
+            house_of(jup) == house_of(mar)
+            or aspects_sign("Jupiter", mar["sign"])
+            and aspects_sign("Mars", jup["sign"])
+        )
+    ):
+        result.append("Guru Mangala Yoga (Jupiter + Mars)")
+
+    # General Parivartana Yoga: any two planets exchange signs.
+    exchanged = set()
+    for p in planets:
+        other_name = SIGN_RULERS.get(p["sign"])
+        other = by_name.get(other_name)
+        if not other or other_name == p["name"]:
+            continue
+        if other["sign"] == SIGN_RULERS.get(p["sign"]):
+            pair = tuple(sorted((p["name"], other_name)))
+            if pair not in exchanged:
+                exchanged.add(pair)
+                result.append(f"Parivartana Yoga ({pair[0]} + {pair[1]})")
+
+    # Moon-centred yogas (BPHS 37): exclude the Sun and the nodes.
+    if moon:
+        mh = house_of(moon)
+        second = [(mh + 1) % 12 + 1, (mh + 11) % 12 + 1]
+        counted = [p for p in planets if p["name"] not in MOON_YOGA_EXCLUDED]
+        before = [p["name"] for p in counted if house_of(p) == second[1]]
+        after = [p["name"] for p in counted if house_of(p) == second[0]]
+        moon_aspectors = [p["name"] for p in counted if _aspects_sign(p, moon["sign"])]
+        if after and not before:
+            result.append("Sunapha Yoga (planets in 2nd from Moon)")
+        elif before and not after:
+            result.append("Anapha Yoga (planets in 12th from Moon)")
+        elif before and after:
+            result.append("Durudhara Yoga (planets in 2nd and 12th from Moon)")
+        elif not moon_aspectors:
+            result.append(
+                "Kemadruma Yoga (no planet in 2nd/12th from Moon or aspecting it; "
+                f"{_tag('BPHS 37', 'high')})"
+            )
+
+    return result
+
+
+def classical_doshas(chart: dict) -> dict:
+    """Doshas read from a natal chart, with provenanced cancellations.
+
+    Kuja, Kaal Sarp and Sade Sati keep their own calculations.
+    """
+    planets = chart.get("planets", [])
+    houses = chart.get("houses", [])
+    by_name = {p["name"]: p for p in planets}
+    start_sign = houses[0]["sign"] if houses else chart.get("ascendant_sign", "Aries")
+
+    def house_of(planet: dict) -> int:
+        return _sign_house(planet["sign"], start_sign)
+
+    def strong(name: str) -> bool:
+        p = by_name.get(name)
+        if not p:
+            return False
+        return planet_dignity(name, p["sign"]) in ("Exalted", "Own Sign") or house_of(
+            p
+        ) in (1, 4, 7, 10)
+
+    sun, moon = by_name.get("Sun"), by_name.get("Moon")
+    rahu, ketu = by_name.get("Rahu"), by_name.get("Ketu")
+    jupiter = by_name.get("Jupiter")
+    lagna_lord = SIGN_RULERS.get(start_sign)
+    ninth_lord = SIGN_RULERS.get(houses[8]["sign"]) if len(houses) > 8 else None
+    ninth_p = by_name.get(ninth_lord) if ninth_lord else None
+
+    def node_views(node, target):
+        if not node or not target:
+            return []
+        diff = (SIGNS.index(target["sign"]) - SIGNS.index(node["sign"])) % 12 + 1
+        return [diff] if diff in (5, 7, 9) else []
+
+    grahan = []
+    if sun and rahu and sun["sign"] == rahu["sign"]:
+        grahan.append("Sun with Rahu")
+    if moon and ketu and moon["sign"] == ketu["sign"]:
+        grahan.append("Moon with Ketu")
+    if sun and rahu and node_views(rahu, sun):
+        grahan.append("Rahu aspects Sun")
+    if moon and ketu and node_views(ketu, moon):
+        grahan.append("Ketu aspects Moon")
+
+    pitru = []
+    if sun and moon:
+        sun_from_moon = (SIGNS.index(sun["sign"]) - SIGNS.index(moon["sign"])) % 12 + 1
+        moon_from_sun = (SIGNS.index(moon["sign"]) - SIGNS.index(sun["sign"])) % 12 + 1
+        if sun_from_moon == 8:
+            pitru.append("Sun in 8th from Moon")
+        if moon_from_sun == 6:
+            pitru.append("Moon in 6th from Sun")
+        if rahu and sun["sign"] == rahu["sign"]:
+            pitru.append("Sun with Rahu")
+        if ketu and sun["sign"] == ketu["sign"]:
+            pitru.append("Sun with Ketu")
+
+    gandanta = []
+    if moon:
+        lon = float(moon.get("sidereal_longitude", 0)) % 360
+        idx, deg = int(lon / 30) % 12, lon % 30
+        if idx in (11, 0, 3, 4, 7, 8) and (deg <= 2.0 or deg >= 28.0):
+            gandanta.append("Moon at a water-fire junction")
+
+    kemadruma = []
+    if moon:
+        mh = house_of(moon)
+        near = (mh % 12) + 1, ((mh - 2) % 12) + 1
+        if not any(p["name"] != "Moon" and house_of(p) in near for p in planets):
+            kemadruma.append("No planet in 2nd or 12th from Moon")
+
+    grahan_c = []
+    if grahan:
+        for lum, node in ((sun, rahu), (moon, ketu)):
+            if not lum:
+                continue
+            if jupiter and _aspects_sign(jupiter, lum["sign"]):
+                grahan_c.append(
+                    f"Jupiter aspects {lum['name']} ({_tag('BPHS 80', 'medium')})"
+                )
+            if planet_dignity(lum["name"], lum["sign"]) in ("Exalted", "Own Sign"):
+                grahan_c.append(
+                    f"{lum['name']} own or exalted ({_tag('Phaladeepika', 'medium')})"
+                )
+            if node:
+                sep = abs(
+                    (
+                        float(lum.get("sidereal_longitude") or 0)
+                        - float(node.get("sidereal_longitude") or 0)
+                    )
+                    % 360
+                )
+                sep = min(sep, 360 - sep)
+                if 2.0 < sep <= 12.0:
+                    grahan_c.append(
+                        f"wide node orb ({_tag('Uttara Kalamrita 12 deg orb', 'low')})"
+                    )
+            disp = SIGN_RULERS.get(lum["sign"])
+            if disp and strong(disp):
+                grahan_c.append(
+                    f"strong dispositor of {lum['name']} ({_tag('Phaladeepika', 'low')})"
+                )
+            if house_of(lum) in (1, 5, 9):
+                grahan_c.append(f"{lum['name']} in trikona ({_tag('BPHS', 'low')})")
+
+    pitru_c = []
+    if pitru:
+        seen = set(grahan_c)  # one mitigation is not counted twice
+        if sun and jupiter and _aspects_sign(jupiter, sun["sign"]):
+            reason = f"Jupiter aspects Sun ({_tag('BPHS 80', 'medium')})"
+            if reason not in seen:
+                pitru_c.append(reason)
+        if ninth_p and jupiter and _aspects_sign(jupiter, ninth_p["sign"]):
+            pitru_c.append(f"Jupiter aspects 9th lord ({_tag('BPHS', 'medium')})")
+        if sun and sun["sign"] in ("Leo", "Aries"):
+            pitru_c.append(f"Sun in Leo or Aries ({_tag('Phaladeepika', 'medium')})")
+        if ninth_lord and ninth_p and strong(ninth_lord):
+            pitru_c.append(f"strong 9th lord ({_tag('BPHS', 'medium')})")
+        if any(
+            p["name"] in ("Jupiter", "Venus", "Mercury", "Moon") and house_of(p) == 9
+            for p in planets
+        ):
+            pitru_c.append(f"benefic in 9th ({_tag('BPHS', 'low')})")
+
+    gandanta_c = []
+    if gandanta:
+        jup_clear = True
+        if jupiter:
+            jl = float(jupiter.get("sidereal_longitude") or 0) % 360
+            jidx, jdeg = int(jl / 30) % 12, jl % 30
+            jup_clear = not (
+                jidx in (11, 0, 3, 4, 7, 8) and (jdeg <= 2.0 or jdeg >= 28.0)
+            )
+            if jup_clear and moon and _aspects_sign(jupiter, moon["sign"]):
+                gandanta_c.append(
+                    f"Jupiter aspects Moon, clear of Gandanta ({_tag('BPHS', 'medium')})"
+                )
+            if house_of(jupiter) in (1, 4, 7, 10):
+                gandanta_c.append(f"Jupiter in kendra ({_tag('BPHS', 'medium')})")
+        if lagna_lord and strong(lagna_lord):
+            gandanta_c.append(f"strong lagna lord ({_tag('BPHS', 'low')})")
+        if moon and planet_dignity("Moon", moon["sign"]) in ("Own Sign", "Exalted"):
+            gandanta_c.append(f"dignified Moon ({_tag('Phaladeepika', 'medium')})")
+
+    kemadruma_c = []
+    if kemadruma:
+        if any(house_of(p) in (1, 4, 7, 10) for p in planets):
+            kemadruma_c.append(
+                f"planet in kendra from lagna ({_tag('BPHS 37', 'medium')})"
+            )
+        if moon and house_of(moon) in (1, 4, 7, 10):
+            kemadruma_c.append(f"Moon in kendra ({_tag('BPHS 37', 'medium')})")
+        if moon and any(
+            p["name"] not in MOON_YOGA_EXCLUDED and _aspects_sign(p, moon["sign"])
+            for p in planets
+        ):
+            kemadruma_c.append(
+                f"major planet aspects Moon ({_tag('Satyacharya; BPHS disagrees', 'low')})"
+            )
+        if moon and moon["sign"] in ("Cancer", "Taurus"):
+            kemadruma_c.append(
+                f"Moon in Cancer or Taurus ({_tag('Phaladeepika', 'low')})"
+            )
+        if sun and moon:
+            phase = (
+                float(moon.get("sidereal_longitude") or 0)
+                - float(sun.get("sidereal_longitude") or 0)
+            ) % 360
+            if phase < 180:
+                kemadruma_c.append(f"waxing Moon ({_tag('BPHS', 'low')})")
+        disp = SIGN_RULERS.get(moon["sign"]) if moon else None
+        if disp and strong(disp):
+            kemadruma_c.append(
+                f"strong dispositor of Moon ({_tag('Phaladeepika', 'low')})"
+            )
+
+    def result_for(reasons: list, cancellations: list) -> dict:
+        cancels = list(dict.fromkeys(cancellations))
+        return {
+            "present": bool(reasons),
+            "reasons": reasons,
+            "cancellations": cancels,
+            "cancelled": bool(cancels),
+            "effective": bool(reasons) and not cancels,
+        }
+
+    return {
+        "grahan_dosha": result_for(grahan, grahan_c),
+        "pitru_dosha": result_for(pitru, pitru_c),
+        "gandanta": result_for(gandanta, gandanta_c),
+        "kemadruma": result_for(kemadruma, kemadruma_c),
+    }
+
 
 def planet_dignity(planet: str, sign: str) -> str:
     """Determine dignity of a planet in a sign."""
@@ -1467,6 +2014,10 @@ def compute_full_chart(
         )
 
     houses = compute_houses(asc_sid, house_system)
+    # House number per planet, so bhava analysis can list occupants.
+    start_sign = houses[0]["sign"] if houses else SIGNS[int(asc_sid / 30) % 12]
+    for p in planets:
+        p["house"] = _sign_house(p["sign"], start_sign)
     aspects = compute_aspects(planets)
     ls = lunar_status(jd)
     ph = planetary_hours(jd, lat, lon)
@@ -3029,6 +3580,77 @@ def ashtottari_dasha_full(moon_lon_sid: float) -> list:
     return base
 
 
+def gaja_kesari_variants(planets: list, houses: list | None = None) -> list:
+    """Simple Moon-based form plus strict lagna-based form (BPHS 36)."""
+    result = []
+    planet_map = {p["name"]: p for p in planets}
+    moon, jupiter, sun = (
+        planet_map.get("Moon"),
+        planet_map.get("Jupiter"),
+        planet_map.get("Sun"),
+    )
+    if not moon or not jupiter:
+        return result
+    moon_sign = int(moon["sidereal_longitude"] / 30) % 12
+    jup_sign = int(jupiter["sidereal_longitude"] / 30) % 12
+    if (jup_sign - moon_sign) % 12 in (0, 3, 6, 9):
+        result.append("Gaja Kesari Yoga")
+
+    lagna = _lagna_sign(planets, houses)
+    if not lagna:
+        return result
+    jup_lon = float(jupiter.get("sidereal_longitude") or 0) % 360
+    jup_name = SIGNS[int(jup_lon / 30) % 12]
+    if _sign_house(jup_name, lagna) not in (1, 4, 7, 10):
+        return result
+    if planet_dignity("Jupiter", jup_name) == "Debilitated":
+        return result
+    if jup_name in ("Gemini", "Virgo"):  # Mercury's signs: Jupiter's enemy
+        return result
+    if sun and is_combust(
+        "Jupiter", jup_lon, float(sun.get("sidereal_longitude") or 0)
+    ):
+        return result
+    helpers = FUNCTIONAL_BENEFICS.get(lagna, ())
+    if not any(
+        p["name"] != "Jupiter" and p["name"] in helpers and _aspects_sign(p, jup_name)
+        for p in planets
+    ):
+        return result
+    result.append(
+        "Gaja Kesari Yoga (strict; lagna kendra + benefic aspect; "
+        f"{_tag('BPHS 36', 'high')})"
+    )
+    return result
+
+
+def mahapurusha_variants(planets: list, houses: list | None = None) -> list:
+    """Pancha Mahapurusha: strict own/exaltation in kendra, tagged variant otherwise."""
+    result = []
+    lagna = _lagna_sign(planets, houses)
+    by_name = {p["name"]: p for p in planets}
+    for name, yoga in MAHAPURUSHA_NAMES.items():
+        p = by_name.get(name)
+        if not p or not lagna:
+            continue
+        sign = p.get("sign") or ""
+        house = (
+            p.get("house")
+            if p.get("house")
+            else (_sign_house(sign, lagna) if houses and sign else 0)
+        )
+        if house not in (1, 4, 7, 10):
+            continue
+        if sign in OWN_SIGNS.get(name, []) or EXALTATION.get(name) == sign:
+            result.append(f"{yoga} Yoga ({name}, {planet_dignity(name, sign)})")
+        elif MOOLATRIKONA.get(name) == sign:
+            result.append(
+                f"{yoga} Yoga ({name}, Moolatrikona variant; "
+                f"{_tag('Jataka Parijata VII', 'medium')})"
+            )
+    return result
+
+
 # Vishesha Yogas (special combinations)
 VISHESHA_YOGAS = [
     ("Gaja Kesari", "Jupiter in kendra from Moon"),
@@ -3053,13 +3675,7 @@ def vishesha_yogas(planets: list) -> list:
     venus = planet_map.get("Venus", {})
     mars = planet_map.get("Mars", {})
 
-    # Gaja Kesari: Jupiter in kendra from Moon
-    if moon and jupiter:
-        moon_sign = int(moon["sidereal_longitude"] / 30) % 12
-        jup_sign = int(jupiter["sidereal_longitude"] / 30) % 12
-        diff = (jup_sign - moon_sign) % 12
-        if diff in (0, 3, 6, 9):
-            result.append("Gaja Kesari Yoga")
+    result.extend(gaja_kesari_variants(planets))
 
     # Budhaditya: Sun and Mercury together
     if sun and mercury:
@@ -3073,19 +3689,7 @@ def vishesha_yogas(planets: list) -> list:
         if int(moon["sidereal_longitude"] / 30) == int(mars["sidereal_longitude"] / 30):
             result.append("Chandra Mangala Yoga")
 
-    # Pancha Mahapurusha: Planet in own/exalted in kendra
-    for pname in ["Mars", "Mercury", "Jupiter", "Venus", "Saturn"]:
-        p = planet_map.get(pname)
-        if p:
-            sign = p.get("sign", "")
-            if astronomy if False else (p["sidereal_longitude"] if False else True):
-                pass
-            # Check if in kendra (1,4,7,10)
-            house = p.get("house", 0)
-            if house in (1, 4, 7, 10):
-                dig = planet_dignity(pname, sign)
-                if dig in ("Exalted", "Own Sign", "Moolatrikona"):
-                    result.append(f"{pname} Mahapurusha Yoga ({dig})")
+    result.extend(mahapurusha_variants(planets))
 
     return result if result else ["No special yogas detected"]
 
@@ -3427,7 +4031,7 @@ def rashi_antar(dasha_sign: int, start_sign: int) -> list:
 
 
 # Vishesha Yogas (more)
-def vishesha_yogas_full(planets: list) -> list:
+def vishesha_yogas_full(planets: list, houses: list | None = None) -> list:
     """Detect all Vishesha (special) yogas."""
     result = []
     planet_map = {p["name"]: p for p in planets}
@@ -3439,13 +4043,7 @@ def vishesha_yogas_full(planets: list) -> list:
     mars = planet_map.get("Mars", {})
     saturn = planet_map.get("Saturn", {})
 
-    # Gaja Kesari
-    if moon and jupiter:
-        moon_sign = int(moon["sidereal_longitude"] / 30) % 12
-        jup_sign = int(jupiter["sidereal_longitude"] / 30) % 12
-        diff = (jup_sign - moon_sign) % 12
-        if diff in (0, 3, 6, 9):
-            result.append("Gaja Kesari Yoga")
+    result.extend(gaja_kesari_variants(planets))
 
     # Budhaditya
     if sun and mercury:
@@ -3459,32 +4057,10 @@ def vishesha_yogas_full(planets: list) -> list:
         if int(moon["sidereal_longitude"] / 30) == int(mars["sidereal_longitude"] / 30):
             result.append("Chandra Mangala Yoga")
 
-    # Pancha Mahapurusha
-    for pname in ["Mars", "Mercury", "Jupiter", "Venus", "Saturn"]:
-        p = planet_map.get(pname)
-        if p:
-            sign = p.get("sign", "")
-            house = p.get("house", 0)
-            if house in (1, 4, 7, 10):
-                dig = planet_dignity(pname, sign)
-                if dig in ("Exalted", "Own Sign", "Moolatrikona"):
-                    result.append(f"{pname} Mahapurusha Yoga ({dig})")
+    result.extend(mahapurusha_variants(planets))
 
-    # Neecha Bhanga
-    for p in planets:
-        sign = p.get("sign", "")
-        dig = planet_dignity(p["name"], sign)
-        if dig == "Debilitated":
-            result.append(f"Neecha Bhanga possible for {p['name']}")
-
-    # Raja Yoga (kendra + trikona lords together)
-    result.append("Raja Yoga (check kendra/trikona lords)")
-
-    # Dhana Yoga
-    result.append("Dhana Yoga (check 2nd/11th lords)")
-
-    # Viparita Raja
-    result.append("Viparita Raja Yoga (check 6th/8th/12th lords)")
+    # Lordship-based yogas need houses; never claim them from planets alone.
+    result.extend(classical_yogas(planets, houses))
 
     return result if result else ["No special yogas detected"]
 
@@ -3899,7 +4475,7 @@ def zi_wei_basic(year: int, month: int, day: int, hour: int) -> dict:
 
 
 # Vishesha Yogas (comprehensive)
-def vishesha_yogas_comprehensive(planets: list) -> list:
+def vishesha_yogas_comprehensive(planets: list, houses: list | None = None) -> list:
     """Detect all Vishesha (special) yogas."""
     result = []
     planet_map = {p["name"]: p for p in planets}
@@ -3911,12 +4487,7 @@ def vishesha_yogas_comprehensive(planets: list) -> list:
     mars = planet_map.get("Mars", {})
     saturn = planet_map.get("Saturn", {})
 
-    if moon and jupiter:
-        moon_sign = int(moon["sidereal_longitude"] / 30) % 12
-        jup_sign = int(jupiter["sidereal_longitude"] / 30) % 12
-        diff = (jup_sign - moon_sign) % 12
-        if diff in (0, 3, 6, 9):
-            result.append("Gaja Kesari Yoga")
+    result.extend(gaja_kesari_variants(planets))
 
     if sun and mercury:
         if int(sun["sidereal_longitude"] / 30) == int(
@@ -3928,25 +4499,9 @@ def vishesha_yogas_comprehensive(planets: list) -> list:
         if int(moon["sidereal_longitude"] / 30) == int(mars["sidereal_longitude"] / 30):
             result.append("Chandra Mangala Yoga")
 
-    for pname in ["Mars", "Mercury", "Jupiter", "Venus", "Saturn"]:
-        p = planet_map.get(pname)
-        if p:
-            sign = p.get("sign", "")
-            house = p.get("house", 0)
-            if house in (1, 4, 7, 10):
-                dig = planet_dignity(pname, sign)
-                if dig in ("Exalted", "Own Sign", "Moolatrikona"):
-                    result.append(f"{pname} Mahapurusha Yoga ({dig})")
+    result.extend(mahapurusha_variants(planets))
 
-    for p in planets:
-        sign = p.get("sign", "")
-        dig = planet_dignity(p["name"], sign)
-        if dig == "Debilitated":
-            result.append(f"Neecha Bhanga possible for {p['name']}")
-
-    result.append("Raja Yoga (check kendra/trikona lords)")
-    result.append("Dhana Yoga (check 2nd/11th lords)")
-    result.append("Viparita Raja Yoga (check 6th/8th/12th lords)")
+    result.extend(classical_yogas(planets, houses))
 
     return result if result else ["No special yogas detected"]
 
@@ -4068,7 +4623,10 @@ def compute_full_chart_v2(
     """Compute a full chart with all features."""
     chart = compute_full_chart(dt_str, lat, lon, house_system, ayanamsa_code)
     # Add vishesha yogas
-    chart["vishesha_yogas"] = vishesha_yogas_comprehensive(chart["planets"])
+    chart["vishesha_yogas"] = vishesha_yogas_comprehensive(
+        chart["planets"], chart["houses"]
+    )
+    chart["doshas"] = classical_doshas(chart)
     # Add arudha
     chart["arudhas"] = all_arudhas(chart["planets"], chart["houses"])
     # Add chara karakas
@@ -4118,6 +4676,32 @@ def compute_full_chart_v2(
     chart["upagrahas"] = all_upagrahas(sun.get("sidereal_longitude", 0))
     # Add graha info
     chart["graha_info"] = {p["name"]: graha_info(p["name"]) for p in chart["planets"]}
+
+    # Source-tagged rule catalogs. Lal Kitab, KP and varga defect screens are
+    # clearly labelled; none of these emits a death or event prediction.
+    natal = dict(chart, chart_type="natal")
+    chart["yogacatalog"] = {
+        "bphs": jyotish_bphs.detect_all(chart),
+        "phaladeepika": jyotish_phaladeepika.detect_all_yogas(chart),
+        "uttara": jyotish_uttara.analyse(chart),
+    }
+    chart["defectcatalog"] = {
+        "defects": jyotish_defects.detect_all_defects(chart),
+        "arishta": jyotish_arishta.detect_all(chart),
+        "varga": jyotish_varga_defects.detect_all_varga_defects(
+            natal, chart.get("lunar_status")
+        ),
+        "lal_kitab": jyotish_lal_kitab_extra.detect_all_lal_kitab_extra(chart),
+        "kp_modern": jyotish_kp_defects.detect_all_kp_modern_defects(natal),
+    }
+    chart["dosharesolution"] = jyotish_phaladeepika.resolve_all_doshas(chart)
+    chart["functional_nature"] = jyotish_functional.functional_nature(
+        chart["ascendant_sign"]
+    )
+    chart["tajika_note"] = (
+        "Tajika/Hayanaratna annual defects are not natal rules; use the "
+        "'tajikadefects' action with an annual chart (varshaphal)."
+    )
     return chart
 
 

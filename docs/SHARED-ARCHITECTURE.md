@@ -300,3 +300,41 @@ Add a line when you finish a piece (date, repo, what, commit).
   app's own Compress and Locked badge (6d9f4a3); Kundali's duplicated engine
   calculations were cut to the six sections the window draws, and missing
   coordinates became an error instead of New Delhi (this commit).
+- 2026-11-28 shani-shell (rule 1, Kundali): the engine's placeholder yoga lines
+  ("check kendra/trikona lords", "Neecha Bhanga possible for …") became real
+  BPHS/Phaladeepika detections — Neecha Bhanga, Harsha/Sarala/Vimala, kendra-
+  trikona Raja Yoga and Dhana Yoga — with house occupants fixed in bhava
+  analysis. One implementation in `astronomy.py`; the bridge stays thin.
+  `tests/test_kundali_classical_yogas.py` and all 155 kundali tests pass (this
+  commit).
+- 2026-11-28 shani-shell (rule 1, Kundali): the yoga catalog gained named
+  Mahapurusha yogas, Lakshmi, Saraswati, Dharma Karmadhipati, Guru Mangala,
+  Parivartana and the four Moon-centred yogas; a new `classicaldoshas` action
+  reports Grahan, Pitru, Gandanta and Kemadruma. One implementation in
+  `astronomy.py`, thin bridge wiring, and 159 kundali tests pass (this commit).
+- 2026-11-28 shani-shell (rule 1, Kundali): four source-tagged modules landed —
+  `jyotish_bphs.py`, `jyotish_phaladeepika.py`, `jyotish_uttara.py` and
+  `jyotish_functional.py` — with the core engine's Moon-yoga, Kemadruma, Lakshmi,
+  Vipreet, Gaja Kesari and Mahapurusha corrections. New actions `yogacatalog`,
+  `dosharesolution` and `gemadvice` expose them through the thin bridge. All
+  274 kundali and Jyotish tests pass (this commit).
+- 2026-11-28 shani-shell (rule 1, Kundali): `jyotish_defects.py` adds 15
+  provenance-tagged defect detectors — BPHS ch.16 kaka-vandhya and adjacent
+  progeny patterns, node/malefic conjunction doshas, Daridra, Dagdha rashi,
+  Neecha Kartari, Balarishta and sensory arishta labels, classical Sarpa vs
+  modern Kaal Sarp with 12 type names, Kuja sign exceptions, Ganda Moola and
+  isolated Lal Kitab rin/sleeping/manusia rules. New `defectcatalog` action;
+  every label says "pattern only; not a prediction". All 290 tests pass
+  (this commit).
+- 2026-11-28 shani-shell (rule 1, Kundali): five more source-tagged defect
+  modules landed — `jyotish_arishta.py`, `jyotish_varga_defects.py`,
+  `jyotish_tajika_defects.py`, `jyotish_kp_defects.py` and
+  `jyotish_lal_kitab_extra.py`. `defectcatalog` now combines natal defect,
+  arishta, varga, Lal Kitab and KP/modern screens; `tajikadefects` exposes the
+  annual-only Hayanaratna ch.3 set. All 355 kundali and Jyotish tests pass
+  (this commit).
+- 2026-11-28 shani-shell (rule 1, Kundali): `kundali.py kundali` now returns
+  one self-contained combined report — base chart, yoga catalog, defect
+  catalog, dosha resolution, functional nature and an annual-defects note —
+  with structured keys kept alongside the combined `text`. All 361 tests
+  pass (this commit).

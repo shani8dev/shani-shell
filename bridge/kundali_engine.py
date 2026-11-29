@@ -16,6 +16,17 @@ from __future__ import annotations
 
 import json
 
+import jyotish_arishta
+import jyotish_bphs
+import jyotish_defects
+import jyotish_functional
+import jyotish_kp_defects
+import jyotish_lal_kitab_extra
+import jyotish_phaladeepika
+import jyotish_tajika_defects
+import jyotish_uttara
+import jyotish_varga_defects
+
 NAKSHATRAS = [
     "Ashwini",
     "Bharani",
@@ -93,15 +104,27 @@ ACTION_GROUPS = (
             "fixedstars",
         ),
     ),
-    ("yogas", ("yogas", "vishesha", "vishesha_yogas")),
+    ("yogas", ("yogas", "vishesha", "vishesha_yogas", "yogacatalog")),
     ("timing", ("gochara", "muhurta", "horary", "fullpanchang", "kalamana")),
     ("sky", ("grahana", "eclipse", "meanmotion")),
     ("traditions", ("bazi", "ziwei", "chinese", "temperament")),
     ("matching", ("ashtakoota",)),
-    ("doshas", ("mangaldosha", "kalasarpa", "sadesati")),
+    (
+        "doshas",
+        (
+            "mangaldosha",
+            "kalasarpa",
+            "sadesati",
+            "classicaldoshas",
+            "dosharesolution",
+            "defectcatalog",
+        ),
+    ),
     ("kp", ("kplords",)),
     ("annual", ("varshaphal",)),
     ("lalkitab", ("lalkitab",)),
+    ("remedies", ("gemadvice",)),
+    ("annualdefects", ("tajikadefects",)),
 )
 ACTIONS = tuple(a for _, group in ACTION_GROUPS for a in group)
 
@@ -110,6 +133,12 @@ ACTIONS = tuple(a for _, group in ACTION_GROUPS for a in group)
 _NEW_GROUPS = ("matching", "doshas", "kp", "annual", "lalkitab")
 NEW_ACTIONS = tuple(
     a for group, names in ACTION_GROUPS if group in _NEW_GROUPS for a in names
+) + (
+    "yogacatalog",
+    "dosharesolution",
+    "gemadvice",
+    "defectcatalog",
+    "tajikadefects",
 )
 
 
@@ -305,6 +334,41 @@ def new_data(action: str, arguments: dict, astronomy) -> dict:
         return astronomy.kaal_sarpa_dosha(chart)
     if action == "sadesati":
         return astronomy.sade_sati(chart, arguments.get("now"))
+    if action == "classicaldoshas":
+        return astronomy.classical_doshas(chart)
+    if action == "yogacatalog":
+        return {
+            "bphs": jyotish_bphs.detect_all(chart),
+            "phaladeepika": jyotish_phaladeepika.detect_all_yogas(chart),
+            "uttara": jyotish_uttara.analyse(chart),
+        }
+    if action == "dosharesolution":
+        return jyotish_phaladeepika.resolve_all_doshas(chart)
+    if action == "defectcatalog":
+        natal = dict(chart, chart_type="natal")
+        return {
+            "defects": jyotish_defects.detect_all_defects(chart),
+            "arishta": jyotish_arishta.detect_all(chart),
+            "varga": jyotish_varga_defects.detect_all_varga_defects(natal),
+            "lal_kitab": jyotish_lal_kitab_extra.detect_all_lal_kitab_extra(chart),
+            "kp_modern": jyotish_kp_defects.detect_all_kp_modern_defects(natal),
+        }
+    if action == "tajikadefects":
+        from datetime import datetime, timezone
+
+        year = int(arguments.get("year") or datetime.now(timezone.utc).year)
+        annual = astronomy.varshaphal(chart, year)
+        return jyotish_tajika_defects.analyse(dict(annual, chart_type="annual"))
+    if action == "gemadvice":
+        lagna = chart.get("ascendant_sign")
+        nature = jyotish_functional.functional_nature(lagna)
+        dasha_lord = arguments.get("dasha_lord")
+        advice = (
+            jyotish_functional.gem_recommendation(lagna, dasha_lord)
+            if dasha_lord
+            else None
+        )
+        return {"lagna": lagna, "nature": nature, "gem_advice": advice}
     if action == "kplords":
         return astronomy.kp_lords(chart)
     if action == "varshaphal":
@@ -374,6 +438,74 @@ def render_new(action: str, data: dict) -> str:
         for span in data["phases"]:
             lines.append(f"  {span['phase']}: {span['start']} to {span['end']}")
         return "\n".join(lines)
+    if action == "classicaldoshas":
+        lines = ["Classical Doshas:"]
+        for key in ("grahan_dosha", "pitru_dosha", "gandanta", "kemadruma"):
+            item = data.get(key, {})
+            lines.append(
+                f"  {key}: present={item.get('present')} "
+                f"({', '.join(item.get('reasons', [])) or 'none'})"
+            )
+            lines.append(
+                f"    effective={item.get('effective')} "
+                f"cancellations={', '.join(item.get('cancellations', [])) or 'none'}"
+            )
+        return "\n".join(lines)
+    if action == "dosharesolution":
+        lines = ["Dosha Resolution (provenanced):"]
+        for name, item in data.items():
+            if not isinstance(item, dict):
+                continue
+            lines.append(
+                f"  {name}: present={item.get('present')} "
+                f"cancelled={item.get('cancelled')} effective={item.get('effective')}"
+            )
+            for c in item.get("cancellations", []) or []:
+                text = c.get("rule") if isinstance(c, dict) else c
+                lines.append(f"    - {text}")
+        return "\n".join(lines)
+    if action == "gemadvice":
+        nature = data.get("nature") or {}
+        lines = ["Gem Advice (functional nature):", f"  Lagna: {data.get('lagna')}"]
+        for key in ("yogakaraka", "raman", "strict", "benefics", "malefics"):
+            if key in nature:
+                lines.append(f"  {key}: {nature[key]}")
+        advice = data.get("gem_advice")
+        if advice:
+            lines.append(f"  advice: {advice}")
+        else:
+            lines.append("  advice: pass dasha_lord for a gem recommendation")
+        return "\n".join(lines)
+    if action == "defectcatalog":
+        lines = ["Defect Catalog (source-tagged, patterns only):"]
+        for group, payload in data.items():
+            if isinstance(payload, list):
+                lines.append(f"  {group}:")
+                for entry in payload[:60]:
+                    lines.append(f"    {entry}")
+                if len(payload) > 60:
+                    lines.append(f"    ... {len(payload) - 60} more")
+            elif isinstance(payload, dict):
+                lines.append(f"  {group}: {payload}")
+        return "\n".join(lines) if len(lines) > 1 else "No defect patterns detected."
+    if action == "tajikadefects":
+        lines = ["Tajika Defects (annual chart only, pattern only):"]
+        for key, value in data.items():
+            lines.append(f"  {key}: {value}")
+        return "\n".join(lines)
+    if action == "yogacatalog":
+        lines = ["Yoga Catalog (source-tagged):"]
+        for group, payload in data.items():
+            lines.append(f"  {group}:")
+            if isinstance(payload, list):
+                for entry in payload[:80]:
+                    lines.append(f"    {entry}")
+                if len(payload) > 80:
+                    lines.append(f"    ... {len(payload) - 80} more")
+            elif isinstance(payload, dict):
+                for key, value in payload.items():
+                    lines.append(f"    {key}: {value}")
+        return "\n".join(lines)
     if action == "kplords":
         lines = [
             "KP Lords (Placidus cusps):",
@@ -420,6 +552,68 @@ def render_new(action: str, data: dict) -> str:
     return "Calculation failed: no renderer"
 
 
+def _render_payload(payload, indent: str = "    ") -> list[str]:
+    """Every entry, no truncation. Nested dicts and lists are flattened."""
+    lines = []
+    if isinstance(payload, dict):
+        for key, value in payload.items():
+            if isinstance(value, (dict, list, tuple)):
+                lines.append(f"{indent}{key}:")
+                lines.extend(_render_payload(value, indent + "  "))
+            else:
+                lines.append(f"{indent}{key}: {value}")
+    elif isinstance(payload, (list, tuple)):
+        if not payload:
+            lines.append(f"{indent}(none detected)")
+        for entry in payload:
+            if isinstance(entry, (dict, list, tuple)):
+                lines.extend(_render_payload(entry, indent))
+            else:
+                lines.append(f"{indent}{entry}")
+    else:
+        lines.append(f"{indent}{payload}")
+    return lines
+
+
+def full_kundali_text(chart: dict, base_text: str = "") -> str:
+    """One continuous Kundali report: base chart plus every catalog in full.
+
+    The structured arrays stay on the chart dict; this is their readable form.
+    Patterns are not predictions of death or of any event.
+    """
+    lines = [base_text.rstrip()] if base_text else []
+    lines += ["", "Kundali Report - all calculations", "=" * 32]
+
+    lines += ["", "Yoga Catalog (source-tagged, patterns only):"]
+    catalog = chart.get("yogacatalog") or {}
+    for group in ("bphs", "phaladeepika", "uttara"):
+        lines.append(f"  {group}:")
+        lines.extend(_render_payload(catalog.get(group, []), "    "))
+
+    lines += [
+        "",
+        "Defect Catalog (source-tagged, patterns only; not a prediction "
+        "of death or any event):",
+    ]
+    defects = chart.get("defectcatalog") or {}
+    for group in ("defects", "arishta", "varga", "lal_kitab", "kp_modern"):
+        lines.append(f"  {group}:")
+        lines.extend(_render_payload(defects.get(group, []), "    "))
+
+    lines += ["", "Dosha Resolution (source-tagged):"]
+    for name, item in (chart.get("dosharesolution") or {}).items():
+        if not isinstance(item, dict):
+            continue
+        lines.append(f"  {name}:")
+        lines.extend(_render_payload(item, "    "))
+
+    lines += ["", "Functional Nature (source-tagged):"]
+    lines.extend(_render_payload(chart.get("functional_nature") or {}, "  "))
+
+    lines += ["", "Annual Defects:", f"  {chart.get('tajika_note', '')}"]
+    return "\n".join(lines)
+
+
 def _need(arguments: dict, key: str) -> float:
     """A required number (latitude, longitude): missing is an error, never a default place."""
     if arguments.get(key) in (None, ""):
@@ -460,6 +654,24 @@ def compute(arguments: dict, astronomy) -> str:
 
     if action == "sadesati":
         return _answer_new("sadesati", arguments, astronomy)
+
+    if action == "classicaldoshas":
+        return _answer_new("classicaldoshas", arguments, astronomy)
+
+    if action == "yogacatalog":
+        return _answer_new("yogacatalog", arguments, astronomy)
+
+    if action == "dosharesolution":
+        return _answer_new("dosharesolution", arguments, astronomy)
+
+    if action == "gemadvice":
+        return _answer_new("gemadvice", arguments, astronomy)
+
+    if action == "defectcatalog":
+        return _answer_new("defectcatalog", arguments, astronomy)
+
+    if action == "tajikadefects":
+        return _answer_new("tajikadefects", arguments, astronomy)
 
     if action == "kplords":
         return _answer_new("kplords", arguments, astronomy)
@@ -1231,7 +1443,7 @@ def compute(arguments: dict, astronomy) -> str:
             dt = dt + "Z"
         try:
             chart = astronomy.compute_full_chart_v2(dt, lat, lon)
-            yogas = astronomy.vishesha_yogas_full(chart["planets"])
+            yogas = astronomy.vishesha_yogas_full(chart["planets"], chart.get("houses"))
             return "Vishesha Yogas:\n" + "\n".join(f"  {y}" for y in yogas)
         except Exception as exc:
             return f"Failed: {exc}"
@@ -1378,7 +1590,9 @@ def compute(arguments: dict, astronomy) -> str:
             dt = dt + "Z"
         try:
             chart = astronomy.compute_full_chart_v2(dt, lat, lon)
-            yogas = astronomy.vishesha_yogas_comprehensive(chart["planets"])
+            yogas = astronomy.vishesha_yogas_comprehensive(
+                chart["planets"], chart.get("houses")
+            )
             return "Vishesha Yogas:\n" + "\n".join(f"  {y}" for y in yogas)
         except Exception as exc:
             return f"Failed: {exc}"
