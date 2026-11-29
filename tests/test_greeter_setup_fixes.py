@@ -28,6 +28,24 @@ def test_chronoa_page_has_back_button():
     assert "onClicked: root.back()" in block
 
 
+def test_account_next_defers_apply_to_chronoa():
+    """Account Next opens Chronoa; only Chronoa Next starts the privileged apply."""
+    s = read("setup/shell.qml")
+    next_start = s.index("    function next() {")
+    next_block = s[next_start : s.index("    function back()", next_start)]
+    account = next_block[
+        next_block.index('if (pageId === "account")') : next_block.index(
+            'if (pageId === "chronoa")'
+        )
+    ]
+    assert "page++; // move to chronoa page" in account
+    assert "finish()" not in account
+    assert "finish();" in next_block[next_block.index('if (pageId === "chronoa")') :]
+    finish_start = s.index("    function finish() {")
+    finish = s[finish_start : s.index("    Connections {", finish_start)]
+    assert 'status = "working"' in finish
+
+
 def test_wifi_failure_is_shown_beside_the_row():
     s = read("setup/shell.qml")
     assert 'property string failed: ""' in s
