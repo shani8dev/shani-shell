@@ -7,3 +7,4 @@ out/
 .codegraph/
 .ruff_cache/
 codegraph.json
+graphify-out/
