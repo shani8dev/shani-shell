@@ -238,6 +238,10 @@ the way systemd, PipeWire, NetworkManager and PackageKit are reused:
 
 Add a line when you finish a piece (date, repo, what, commit).
 
+- 2026-11-30 shani-shell: the conversation panel activates the Chronoa Agent
+  on request, respects the Shell setting, and uses the Agent's cancellation
+  method. It releases pending approvals if the Agent leaves the session bus.
+
 - 2026-11-26 shani-shell: `tests/test_os_cli_contract.py` (rule 4) and the
   `shani-deploy --yes` fix (e5a8d23).
 - 2026-11-26 shani-shell: row 1 of the inventory done — Security > Encryption

@@ -22,6 +22,7 @@ Singleton {
     property string writeError: ""
 
     function setEngine(on) {
+        Settings.data.chronoaEnabled = on;
         root.writeError = "";
         root.error = "";
         root.lastCall = (on ? "start " : "stop ") + root.unit;

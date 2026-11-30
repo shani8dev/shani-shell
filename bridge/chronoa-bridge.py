@@ -16,9 +16,10 @@ bridges them to the shell over a unix socket (one JSON object per line).
 
 The shell -> bridge side also carries the turn stream Chronoa now implements
 (`dev.shani.chronoa.Agent`, owned by `shani-chronoa.agent_service`):
-Turn(text) -> id, Approve(id, decision), Event(json) signal, plus the read-only
-Inventory(section) -> json for shell panels. When the name is absent the bridge
-falls back to Gateways.Submit for a question and says so.
+Turn(text) -> id, Approve(id, decision), Cancel(id), Event(json) signal, plus
+Inventory(section) -> json for read-only shell panels. An enabled Shell request
+can activate the Agent. If only the legacy gateway exists, the bridge reports
+that the reply will appear in the desktop app.
 """
 
 from __future__ import annotations
@@ -117,6 +118,9 @@ state_holder: dict = {}
 # Reported by the shell ("geometry" op); zero until it has drawn the Island.
 geometry: dict = {"mascot": (0, 0, 0, 0), "island": (0, 0, 0, 0), "panel": 48}
 turn_filter = TurnFilter()
+turn_lock = threading.Lock()
+active_turn = ""
+agent_generation = 0
 logind = Logind(lambda obj: broadcast(obj))
 # apps asking to keep the screen awake (org.freedesktop.ScreenSaver)
 screensaver = ScreenSaver(lambda obj: broadcast(obj))
@@ -179,7 +183,7 @@ def bus():
     return conn_holder["conn"]
 
 
-def call(bus_name, path, iface, method, params, timeout=8000):
+def call(bus_name, path, iface, method, params, timeout=8000, *, activate=False):
     return bus().call_sync(
         bus_name,
         path,
@@ -187,7 +191,7 @@ def call(bus_name, path, iface, method, params, timeout=8000):
         method,
         params,
         None,
-        Gio.DBusCallFlags.NO_AUTO_START,
+        Gio.DBusCallFlags.NONE if activate else Gio.DBusCallFlags.NO_AUTO_START,
         timeout,
         None,
     )
@@ -233,7 +237,9 @@ def inventory_limit(value) -> int:
 def handle_request(msg: dict) -> None:
     op = msg.get("op")
     if op == "ask":
-        ask(msg.get("text", ""))
+        ask(msg.get("text", ""), enabled=msg.get("enabled", True) is True)
+    elif op == "cancel":
+        cancel(msg.get("id", ""))
     elif op == "action":
         action(msg.get("name", ""))
     elif op == "approve":
@@ -326,56 +332,64 @@ def handle_request(msg: dict) -> None:
         logind.release_sleep()
 
 
-def ask(text: str) -> None:
+def ask(text: str, *, enabled: bool) -> None:
+    global active_turn
     text = (text or "").strip()
     if not text:
         return
-    broadcast({"type": "event", "event": "thinking", "text": ""})
-    if has_owner(AGENT_NAME):
-        try:
-            r = call(
-                AGENT_NAME,
-                AGENT_PATH,
-                AGENT_IFACE,
-                "Turn",
-                GLib.Variant("(s)", (text,)),
-                timeout=30000,
-            )
-            turn_id = r.unpack()[0]
-            broadcast({"type": "turn", "id": turn_id})
-            # Events that raced ahead of the Turn reply are ours too.
-            for ev in turn_filter.take(turn_id):
-                forward_event(ev)
-            return
-        except Exception as exc:
-            broadcast({"type": "error", "text": f"Agent.Turn failed: {exc}"})
-            return
-    if has_owner(GATEWAY_NAME):
-        try:
-            call(
-                GATEWAY_NAME,
-                GATEWAY_PATH,
-                GATEWAY_IFACE,
-                "Submit",
-                GLib.Variant("(ss)", ("shell", text)),
-                timeout=120000,
-            )
-            broadcast(
-                {
-                    "type": "notice",
-                    "text": "Handed to Chronoa's own window (gateway reply lands there).",
-                }
-            )
-            broadcast({"type": "event", "event": "done", "text": ""})
-        except Exception as exc:
-            broadcast({"type": "error", "text": f"Submit refused: {exc}"})
+    if not enabled:
+        broadcast({"type": "error", "text": "Turn on the Chronoa engine in Settings to use the assistant."})
         return
-    broadcast(
-        {
-            "type": "error",
-            "text": "Chronoa is not running (no Agent and no Gateways on the bus).",
-        }
-    )
+    with turn_lock:
+        generation = agent_generation
+    broadcast({"type": "event", "event": "thinking", "text": ""})
+    try:
+        # The Agent service file lets the bus start it on the first explicit ask.
+        # All passive bridge queries continue to use NO_AUTO_START.
+        r = call(
+            AGENT_NAME, AGENT_PATH, AGENT_IFACE, "Turn",
+            GLib.Variant("(s)", (text,)), timeout=30000, activate=True,
+        )
+        turn_id = r.unpack()[0]
+    except GLib.Error as exc:
+        remote = Gio.DBusError.get_remote_error(exc) or ""
+        if remote == "org.freedesktop.DBus.Error.ServiceUnknown" and has_owner(GATEWAY_NAME):
+            try:
+                call(
+                    GATEWAY_NAME, GATEWAY_PATH, GATEWAY_IFACE, "Submit",
+                    GLib.Variant("(ss)", ("shell", text)), timeout=120000,
+                )
+            except GLib.Error as gateway_error:
+                broadcast({"type": "error", "text": short_error(gateway_error)})
+            else:
+                broadcast({"type": "notice", "text": "Chronoa will reply in its own window."})
+                broadcast({"type": "event", "event": "done", "text": ""})
+            return
+        message = (
+            "Chronoa is already answering another request."
+            if remote.endswith(".Busy") else short_error(exc)
+        )
+        broadcast({"type": "error", "text": message})
+        return
+    with turn_lock:
+        if generation != agent_generation:
+            broadcast({"type": "error", "text": "The Chronoa engine restarted. Send your message again."})
+            return
+        active_turn = turn_id
+        broadcast({"type": "turn", "id": turn_id})
+        # Flush early events before forwarding any later events from GLib.
+        for ev in turn_filter.take(turn_id):
+            forward_event(ev)
+
+
+def cancel(turn_id: str) -> None:
+    with turn_lock:
+        if not turn_id or turn_id != active_turn:
+            return
+    try:
+        call(AGENT_NAME, AGENT_PATH, AGENT_IFACE, "Cancel", GLib.Variant("(s)", (turn_id,)))
+    except GLib.Error as exc:
+        broadcast({"type": "cancel-error", "id": turn_id, "text": short_error(exc)})
 
 
 def write(req_id: str, instruction: str, text: str) -> None:
@@ -695,11 +709,28 @@ def on_agent_event(connection, sender, path, iface, signal, params):
     if not isinstance(ev, dict):
         return
     # Every client on the bus sees every turn. Only render ours.
-    if turn_filter.see(ev):
-        forward_event(ev)
+    with turn_lock:
+        if turn_filter.see(ev):
+            forward_event(ev)
+
+
+def on_agent_owner_changed(connection, sender, path, iface, signal, params):
+    global active_turn, agent_generation, turn_filter
+    _, old_owner, _ = params.unpack()
+    if not old_owner:
+        return
+    with turn_lock:
+        agent_generation += 1
+        turn_filter = TurnFilter()
+        if active_turn:
+            broadcast({"type": "interrupted", "id": active_turn})
+            active_turn = ""
 
 
 def forward_event(ev: dict) -> None:
+    global active_turn
+    if ev.get("event") == "done" and ev.get("turn") == active_turn:
+        active_turn = ""
     if ev.get("event") == "reply":
         # Replies arrive in chunks and are appended to one bubble; say so
         # instead of making the panel guess from an empty previous chunk.
@@ -767,6 +798,12 @@ def main() -> int:
         None,
         Gio.DBusSignalFlags.NONE,
         on_agent_event,
+    )
+
+    connection.signal_subscribe(
+        "org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+        "/org/freedesktop/DBus", AGENT_NAME, Gio.DBusSignalFlags.NONE,
+        on_agent_owner_changed,
     )
 
     # One connection owns both names: a client calling Windows must land on the

@@ -16,10 +16,13 @@ Scope {
         model: transcript
         open: Chronoa.open
         busy: Chronoa.busy
+        canStop: Chronoa.turnId !== ""
+        stopping: Chronoa.stopping
         state: Chronoa.state
         detail: Chronoa.detail
 
-        onAsk: text => Chronoa.deliver(text)
+        onAsk: text => Chronoa.ask(text)
+        onStop: Chronoa.stop()
         onAction: name => Chronoa.action(name)
         onApprove: (id, decision) => Chronoa.approve(id, decision)
         onDismiss: Chronoa.open = false

@@ -280,11 +280,16 @@ Singleton {
         onExited: code => {
             if (code === 0) root.writeError = "";
             else if (fallback !== "") {
-                if (!Bridge.send({ op: "ask", text: fallback })) {
+                if (!Settings.loaded || !Settings.data.chronoaEnabled) {
+                    root.writeError = Tr.t("Could not save. The calendar service is unavailable and Chronoa is disabled.");
+                } else if (Chronoa.busy) {
+                    root.writeError = Tr.t("Could not save. Chronoa is busy and the calendar service is unavailable.");
+                } else if (!Bridge.connected) {
                     root.writeError = Tr.t("Not saved — no calendar service and Chronoa is not connected");
                     Quickshell.execDetached(["notify-send", "-a", "Calendar", "-i", "x-office-calendar", "No calendar service",
                         "EDS is unavailable and Chronoa is not connected; the change was not saved."]);
                 } else {
+                    Chronoa.ask(fallback);
                     root.writeError = Tr.t("Handed to Chronoa — EDS is unavailable here");
                     quclock.restart();
                 }

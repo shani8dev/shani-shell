@@ -42,9 +42,14 @@ PanelWindow {
     property color textColor: Theme.text
     property color dimColor: Theme.dim
     property int streamIndex: -1
+    readonly property bool shortWindow: height < Theme.px(520)
+    readonly property bool compact: shortWindow || card.width < Theme.px(560)
 
     readonly property bool blurEnabled: Settings.blurWanted && Quickshell.env("SHANI_BLUR") !== "0"
 
+    property bool canStop: false
+    property bool stopping: false
+    signal stop()
     signal ask(string text)
     signal action(string name)
     signal approve(string turnId, string decision)
@@ -244,7 +249,6 @@ PanelWindow {
         const t = input.text.trim();
         if (t === "" || busy)
             return;
-        addUser(t);
         input.text = "";
         ask(t);
     }
@@ -284,9 +288,11 @@ PanelWindow {
 
     Rectangle {
         id: card
-        width: Math.min(880, parent.width - 140)
-        height: Math.min(620, parent.height - 120)
+        width: Math.max(0, Math.min(Theme.px(880), parent.width - Theme.px(parent.width < Theme.px(650) ? 24 : 96)))
+        height: Math.max(0, Math.min(Theme.px(panel.compact ? 740 : 620),
+            parent.height - Theme.px(panel.shortWindow ? 74 : panel.compact ? 96 : 120)))
         anchors.centerIn: parent
+        clip: true
         radius: Theme.px(22)
         color: Theme.glassStrong
         border.width: 1
@@ -305,8 +311,8 @@ PanelWindow {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: Theme.px(20)
-            spacing: Theme.px(12)
+            anchors.margins: Theme.px(panel.compact ? 12 : 20)
+            spacing: Theme.px(panel.compact ? 8 : 12)
 
             // ---- header -------------------------------------------------
             RowLayout {
@@ -352,14 +358,18 @@ PanelWindow {
                 }
 
                 Text {
+                    Layout.fillWidth: panel.compact
+                    Layout.minimumWidth: 0
                     text: panel.stateLabel()
+                    elide: Text.ElideRight
                     color: panel.stateColor()
                     font.family: Theme.font
                     font.pixelSize: Theme.type("body")
                 }
 
                 Text {
-                    visible: panel.detail !== ""
+                    visible: !panel.compact && panel.detail !== ""
+                    Layout.minimumWidth: 0
                     text: "· " + panel.detail
                     color: panel.dimColor
                     font.family: Theme.font
@@ -368,9 +378,10 @@ PanelWindow {
                     Layout.maximumWidth: Theme.px(280)
                 }
 
-                Item { Layout.fillWidth: true }
+                Item { Layout.fillWidth: true; visible: !panel.compact }
 
                 Rectangle {
+                    visible: !panel.compact
                     Layout.preferredWidth: modelChip.implicitWidth + 16
                     Layout.preferredHeight: Theme.px(22)
                     radius: Theme.px(11)
@@ -388,26 +399,22 @@ PanelWindow {
                     }
                 }
 
-                Rectangle {
-                    Layout.preferredWidth: Theme.px(26)
-                    Layout.preferredHeight: Theme.px(26)
-                    radius: Theme.px(13)
-                    color: closeArea.containsMouse ? Theme.alpha(Theme.text, 0.10) : "transparent"
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "×"
-                        color: panel.dimColor
-                        font.pixelSize: Theme.type("heading")
-                    }
-                    MouseArea {
-                        id: closeArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: panel.dismiss()
-                    }
+                IconButton {
+                    icon: "window-close-symbolic"
+                    tip: Tr.t("Close")
+                    onClicked: panel.dismiss()
                 }
+            }
+
+            Text {
+                visible: panel.compact && panel.state !== "waiting" && panel.detail !== ""
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: panel.detail
+                elide: Text.ElideRight
+                color: panel.dimColor
+                font.family: Theme.font
+                font.pixelSize: Theme.type("small")
             }
 
             Rectangle {
@@ -463,7 +470,10 @@ PanelWindow {
                     horizontalAlignment: Text.AlignHCenter
                 }
                 Text {
-                    text: Tr.t("Chronoa runs it on this machine,\nand asks before anything changes.")
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    wrapMode: Text.Wrap
+                    text: Tr.t("Chronoa runs it on this machine and asks before anything changes.")
                     color: Theme.alpha(Theme.dim, 0.7)
                     font.family: Theme.font
                     font.pixelSize: Theme.type("body")
@@ -481,6 +491,7 @@ PanelWindow {
                 id: list
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.minimumHeight: 0
                 visible: panel.model.count > 0
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -518,10 +529,10 @@ PanelWindow {
                                 if (kind === "assistant")
                                 return asstText.height + 14;
                                 if (kind === "tool")
-                                return 32;
+                                return Theme.px(32);
                                 if (kind === "approval")
                                 return approvalCard.height + 14;
-                                return 22;
+                                return systemText.implicitHeight + Theme.px(6);
                             }
 
                             // user: right-aligned bubble with accent tint
@@ -554,7 +565,7 @@ PanelWindow {
                                     color: panel.textColor
                                     font.family: Theme.font
                                     font.pixelSize: Theme.type("body")
-                                    wrapMode: Text.WordWrap
+                                    wrapMode: Text.Wrap
                                 }
                             }
 
@@ -587,7 +598,7 @@ PanelWindow {
                                     font.family: Theme.font
                                     font.pixelSize: Theme.type("body")
                                     lineHeight: 1.35
-                                    wrapMode: Text.WordWrap
+                                    wrapMode: Text.Wrap
                                 }
                             }
 
@@ -596,31 +607,34 @@ PanelWindow {
                                 visible: row.kind === "tool"
                                 anchors.left: parent.left
                                 anchors.top: parent.top
-                                width: toolRow.implicitWidth + 22
+                                width: Math.min(row.width, toolText.implicitWidth + Theme.px(36))
                                 height: Theme.px(28)
                                 radius: Theme.px(8)
                                 color: Theme.alpha(Theme.amber, 0.10)
                                 border.width: 1
                                 border.color: Theme.alpha(Theme.amber, 0.25)
 
-                                Row {
-                                    id: toolRow
-                                    anchors.centerIn: parent
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Theme.px(11)
+                                    anchors.rightMargin: Theme.px(11)
                                     spacing: Theme.px(7)
 
                                     Rectangle {
-                                        width: Theme.px(5)
-                                        height: Theme.px(5)
+                                        Layout.preferredWidth: Theme.px(5)
+                                        Layout.preferredHeight: Theme.px(5)
                                         radius: Theme.px(3)
                                         color: panel.amber
-                                        anchors.verticalCenter: parent.verticalCenter
                                     }
                                     Text {
+                                        id: toolText
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        elide: Text.ElideRight
                                         text: row.text
                                         color: Theme.amber
                                         font.family: Theme.mono
                                         font.pixelSize: Theme.type("caption")
-                                        anchors.verticalCenter: parent.verticalCenter
                                     }
                                 }
                             }
@@ -671,6 +685,8 @@ PanelWindow {
                                     spacing: Theme.px(6)
 
                                     Text {
+                                        width: parent.width
+                                        wrapMode: Text.Wrap
                                         text: row.title
                                         color: panel.textColor
                                         font.family: Theme.font
@@ -683,7 +699,7 @@ PanelWindow {
                                         color: panel.dimColor
                                         font.family: Theme.font
                                         font.pixelSize: Theme.type("small")
-                                        wrapMode: Text.WordWrap
+                                        wrapMode: Text.Wrap
                                     }
 
                                     Flow {
@@ -697,8 +713,12 @@ PanelWindow {
                                             Rectangle {
                                                 required property string modelData
                                                 required property int index
-                                                width: Math.min(btnLabel.implicitWidth, 170) + 22
-                                                height: Theme.px(28)
+                                                width: Math.min(parent.width, Math.max(btnLabel.implicitWidth + Theme.px(22), Theme.touchTarget))
+                                                height: Math.max(Theme.px(28), Theme.touchTarget)
+                                                Accessible.role: Accessible.Button
+                                                Accessible.name: modelData
+                                                Accessible.onPressAction: choose()
+                                                function choose() { panel.decide(row.index, row.turnId, modelData); }
                                                 radius: Theme.px(8)
                                                 color: index === 0
                                                 ? Theme.alpha(Theme.accent, 0.22)
@@ -711,17 +731,19 @@ PanelWindow {
                                                 Text {
                                                     id: btnLabel
                                                     anchors.centerIn: parent
-                                                    width: Math.min(implicitWidth, 170)
+                                                    width: parent.width - Theme.px(22)
+                                                    horizontalAlignment: Text.AlignHCenter
                                                     text: modelData
                                                     elide: Text.ElideRight
                                                     color: panel.textColor
                                                     font.family: Theme.font
                                                     font.pixelSize: Theme.type("small")
                                                 }
+                                                KeyFocus { onActivated: parent.choose() }
                                                 MouseArea {
                                                     anchors.fill: parent
                                                     cursorShape: Qt.PointingHandCursor
-                                                    onClicked: panel.decide(row.index, row.turnId, modelData)
+                                                    onClicked: parent.choose()
                                                 }
                                             }
                                         }
@@ -742,6 +764,7 @@ PanelWindow {
 
                             // system line
                             Text {
+                                id: systemText
                                 visible: row.kind === "system"
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -750,7 +773,7 @@ PanelWindow {
                                 color: panel.dimColor
                                 font.family: Theme.mono
                                 font.pixelSize: Theme.type("caption")
-                                wrapMode: Text.WordWrap
+                                wrapMode: Text.Wrap
                             }
                         }
                     }
@@ -758,9 +781,10 @@ PanelWindow {
             }
 
             // ---- quick skills -------------------------------------------
-            Row {
+            Flow {
                 Layout.fillWidth: true
-                spacing: Theme.px(8)
+                Layout.minimumWidth: 0
+                spacing: Theme.px(6)
                 visible: !panel.busy
 
                 Repeater {
@@ -773,8 +797,17 @@ PanelWindow {
 
                     Rectangle {
                         required property var modelData
-                        width: chipLabel.implicitWidth + 20
-                        height: Theme.px(26)
+                        width: Math.min(parent.width, chipLabel.implicitWidth + Theme.px(20))
+                        height: Math.max(Theme.px(26), Theme.touchTarget)
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.label
+                        Accessible.onPressAction: activate()
+                        function activate() {
+                            if (modelData.action)
+                                panel.action(modelData.action);
+                            else
+                                panel.ask(modelData.prompt);
+                        }
                         radius: Theme.px(13)
                         color: chipArea.containsMouse ? Theme.alpha(Theme.accent, 0.16) : Theme.alpha(Theme.text, 0.04)
                         border.width: 1
@@ -783,24 +816,21 @@ PanelWindow {
                         Text {
                             id: chipLabel
                             anchors.centerIn: parent
+                            width: parent.width - Theme.px(20)
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
                             text: modelData.label
                             color: panel.dimColor
                             font.family: Theme.font
                             font.pixelSize: Theme.type("small")
                         }
+                        KeyFocus { onActivated: parent.activate() }
                         MouseArea {
                             id: chipArea
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (modelData.action) {
-                                    panel.action(modelData.action);
-                                } else {
-                                    panel.addUser(modelData.prompt);
-                                    panel.ask(modelData.prompt);
-                                }
-                            }
+                            onClicked: parent.activate()
                         }
                     }
                 }
@@ -809,7 +839,8 @@ PanelWindow {
             // ---- composer ------------------------------------------------
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.px(48)
+                Layout.preferredHeight: Math.max(Theme.px(48), Theme.touchTarget + Theme.px(4))
+                Layout.minimumWidth: 0
                 radius: Theme.px(14)
                 color: Theme.alpha(Theme.text, 0.05)
                 border.width: 1
@@ -826,9 +857,10 @@ PanelWindow {
                         Accessible.role: Accessible.EditableText
                         Accessible.name: Tr.t("Ask Chronoa")
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         color: panel.textColor
                         font.family: Theme.font
-                        font.pixelSize: Theme.type("heading")
+                        font.pixelSize: Theme.type(panel.compact ? "body" : "heading")
                         selectionColor: Theme.alpha(Theme.accent, 0.35)
                         clip: true
 
@@ -839,83 +871,45 @@ PanelWindow {
                         // inside the field: a sibling in the RowLayout would take a column of its own
                         Text {
                             visible: input.text === ""
-                            text: Tr.t("Ask Chronoa, or describe a task…")
+                            width: input.width
+                            elide: Text.ElideRight
+                            text: panel.compact ? Tr.t("Ask Chronoa") : Tr.t("Ask Chronoa, or describe a task…")
                             color: Theme.alpha(Theme.dim, 0.75)
                             font.family: Theme.font
-                            font.pixelSize: Theme.type("heading")
+                            font.pixelSize: input.font.pixelSize
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
                         }
                     }
 
-                    Rectangle {
-                        Layout.preferredWidth: Theme.px(32)
-                        Layout.preferredHeight: Theme.px(32)
-                        radius: Theme.px(9)
-                        color: micArea.containsMouse ? Theme.alpha(Theme.accent, 0.18) : Theme.alpha(Theme.text, 0.05)
-                        visible: panel.state !== "listening"
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: Tr.t("mic")
-                            color: panel.dimColor
-                            font.family: Theme.mono
-                            font.pixelSize: Theme.type("caption")
-                        }
-                        MouseArea {
-                            id: micArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: panel.action("toggle-listening")
-                        }
+                    IconButton {
+                        icon: panel.state === "listening" ? "media-playback-stop-symbolic" : "audio-input-microphone-symbolic"
+                        tip: panel.state === "listening" ? Tr.t("Stop listening") : Tr.t("Start listening")
+                        on: panel.state === "listening"
+                        onClicked: panel.action("toggle-listening")
                     }
 
-                    Rectangle {
-                        Layout.preferredWidth: Theme.px(32)
-                        Layout.preferredHeight: Theme.px(32)
-                        radius: Theme.px(9)
-                        visible: panel.state === "listening"
-                        color: panel.accent
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "■"
-                            color: Theme.accentInk
-                            font.pixelSize: Theme.type("body")
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: panel.action("toggle-listening")
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.preferredWidth: Theme.px(34)
-                        Layout.preferredHeight: Theme.px(32)
-                        radius: Theme.px(9)
-                        color: input.text.trim() === "" ? Theme.alpha(Theme.text, 0.04) : Theme.alpha(Theme.accent, 0.30)
-                        border.width: 1
-                        border.color: input.text.trim() === "" ? Theme.alpha(Theme.text, 0.06) : Theme.alpha(Theme.accent, 0.55)
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "↵"
-                            color: input.text.trim() === "" ? panel.dimColor : panel.textColor
-                            font.pixelSize: Theme.type("heading")
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: panel.submit()
+                    IconButton {
+                        icon: panel.canStop ? "media-playback-stop-symbolic" : "mail-send-symbolic"
+                        tip: panel.canStop
+                            ? (panel.stopping ? Tr.t("Stopping Chronoa…") : Tr.t("Stop Chronoa"))
+                            : Tr.t("Send message")
+                        enabled: panel.canStop ? !panel.stopping : !panel.busy && input.text.trim() !== ""
+                        onClicked: {
+                            if (panel.canStop)
+                                panel.stop();
+                            else
+                                panel.submit();
                         }
                     }
                 }
             }
 
             Text {
+                visible: !panel.compact
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                elide: Text.ElideRight
                 text: Tr.t("↵ send    esc close    ·    tools ask before they change anything")
                 color: Theme.dim
                 font.family: Theme.font

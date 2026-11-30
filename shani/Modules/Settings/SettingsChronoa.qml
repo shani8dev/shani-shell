@@ -42,12 +42,9 @@ ColumnLayout {
         SwitchRow {
             Layout.fillWidth: true
             text: Tr.t("Enable Chronoa")
-            hint: Tr.t("The local engine starts when on. When off, the Island still shows what is going on but Chronoa does not answer.")
-            checked: ChronoaEngine.service === "active"
-            onToggled: on => {
-                Settings.data.chronoaEnabled = on;
-                ChronoaEngine.setEngine(on);
-            }
+            hint: Tr.t("Enable assistant requests from the Shell.")
+            checked: Settings.data.chronoaEnabled
+            onToggled: on => ChronoaEngine.setEngine(on)
         }
 
         BusyNote {

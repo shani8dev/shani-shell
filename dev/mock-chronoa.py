@@ -347,8 +347,12 @@ def on_agent_call(connection, sender, path, iface, method, params, invocation):
         pending[tid] = threading.Event()
         threading.Thread(target=turn_thread, args=(tid, text), daemon=True).start()
         invocation.return_value(GLib.Variant("(s)", (tid,)))
-    elif method == "Approve":
-        tid, decision = params.unpack()
+    elif method in ("Approve", "Cancel"):
+        if method == "Cancel":
+            tid, = params.unpack()
+            decision = "Deny"
+        else:
+            tid, decision = params.unpack()
         pending[tid + ":decision"] = decision
         event = pending.get(tid)
         if event is not None:

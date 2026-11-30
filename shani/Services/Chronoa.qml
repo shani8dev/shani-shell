@@ -10,6 +10,8 @@ Singleton {
 
     property bool open: false
     property bool busy: false
+    property string turnId: ""
+    property bool stopping: false
     property bool visible: true
     property string state: "offline"
     property string detail: ""
@@ -33,21 +35,37 @@ Singleton {
     property string lastAsked: ""      // what was asked last (the tests read it)
     property string lastReply: ""      // the answer to it, as it streams in
     function ask(text) {
+        if (busy || !String(text || "").trim())
+            return;
         lastAsked = text;
         lastReply = "";
         userAsked(text);
-        deliver(text);
-    }
-    function deliver(text) {
         // progress and approvals show in the Island; the conversation panel
         // opens when asked for (or on an error), not on every question
         busy = true;
-        if (!Bridge.send({ op: "ask", text: text })) {
+        if (!Bridge.send({ op: "ask", text: text, enabled: Settings.loaded && Settings.data.chronoaEnabled })) {
             busy = false;
             system("Chronoa bridge is not connected — is shani-chronoa-bridge.service running?");
             open = true;
         }
     }
+    function stop() {
+        if (!turnId || stopping)
+            return;
+        stopping = Bridge.send({ op: "cancel", id: turnId });
+    }
+
+    function finishTurn(nextState) {
+        if (approval)
+            turn({ event: "approval_closed", id: approval.id });
+        approval = null;
+        turnId = "";
+        stopping = false;
+        busy = false;
+        step = "";
+        state = nextState;
+    }
+
     function action(name) {
         Bridge.send({ op: "action", name: name });
     }
@@ -75,7 +93,7 @@ Singleton {
             busy = true;
         } else if (e.event === "state") {
             state = e.state || "thinking";
-            busy = state !== "idle";
+            busy = turnId !== "" || state !== "idle";
         } else if (e.event === "tool") {
             state = "thinking";
             busy = true;
@@ -97,9 +115,7 @@ Singleton {
                 approval = null;
             state = busy ? "thinking" : "idle";
         } else if (e.event === "done") {
-            busy = false;
-            state = "idle";
-            step = "";
+            finishTurn("idle");
         }
         turn(e);
     }
@@ -113,12 +129,19 @@ Singleton {
     Connections {
         target: Bridge
         function onConnectedChanged() {
-            if (!Bridge.connected)
-                root.state = "offline";
+            if (!Bridge.connected) {
+                const interrupted = root.busy;
+                root.finishTurn("offline");
+                if (interrupted) {
+                    root.turn({ event: "done" });
+                    root.system(Tr.t("Connection to Chronoa was lost. Send your message again."));
+                }
+            }
         }
         function onMessage(e) {
             if (e.type === "state" || e.type === "hello") {
-                root.state = e.state || "idle";
+                if (!root.approval)
+                    root.state = e.state || "idle";
                 root.detail = e.detail || "";
                 root.title = e.title || "";
                 if (e.type === "hello") {
@@ -138,9 +161,18 @@ Singleton {
             } else if (e.type === "notice") {
                 if (root.open)
                     root.system(e.text);
+            } else if (e.type === "turn") {
+                root.turnId = e.id || "";
+            } else if (e.type === "interrupted" && e.id === root.turnId) {
+                root.finishTurn("offline");
+                root.turn({ event: "done" });
+                root.system(Tr.t("The Chronoa engine stopped. Send your message again."));
+            } else if (e.type === "cancel-error" && e.id === root.turnId) {
+                root.stopping = false;
+                root.system(e.text);
             } else if (e.type === "error") {
-                root.busy = false;
-                root.state = "idle";
+                root.finishTurn("idle");
+                root.turn({ event: "done" });
                 root.system(e.text);
                 root.open = true;
             } else if (e.type === "event") {
