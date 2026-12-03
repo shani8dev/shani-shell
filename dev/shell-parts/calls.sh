@@ -87,7 +87,7 @@ arc=$?
 [ "$arc" = 0 ] && printf '%s' "$activated" | grep -q 'sip-calltest01' \
     && result calls-service-activates PASS "owner was $before before the call" \
     || result calls-service-activates FAIL "$activated"
-owners=$(busctl --user list --no-pager 2>/dev/null | grep -c '^dev\.shani\.Shell\.Phone' || true)
+owners=$(busctl --user list --no-pager 2>/dev/null | grep -c '^dev\.shani\.Phone' || true)
 [ "$owners" = 1 ] \
     && result calls-service-single-owner PASS "$(busctl --user status "$SERVICE" --no-pager 2>/dev/null | tail -1)" \
     || result calls-service-single-owner FAIL "$owners owners of $SERVICE"

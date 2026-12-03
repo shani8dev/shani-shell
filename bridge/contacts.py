@@ -46,9 +46,6 @@ import re
 import shlex
 import subprocess
 import sys
-
-# the phone package is chrono-services'
-sys.path.insert(1, os.environ.get("CHRONO_SERVICES_LIB", "/usr/lib/chrono-services"))
 import tempfile
 import unicodedata
 import uuid
