@@ -86,7 +86,7 @@ def test_history_actions_are_confirmed_and_delegated_to_the_bridge():
     """Delete one and Clear all are two-tap; ids go to the bridge, not into logs."""
     win = source("shani/Modules/Calls/CallsWindow.qml")
     bridge = source("bridge/link.py")
-    engine = source("bridge/phone/calls_log.py")
+    engine = source("../chrono-services/phone/calls_log.py")  # chrono-services' engine
 
     assert "id: deleteCall" in win and "value: modelData.id" in win
     assert "onConfirmed: id => Link.deleteCall(id)" in win

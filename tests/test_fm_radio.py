@@ -18,7 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 FAKE = ROOT / "dev" / "fake-fm.py"
-ENGINE = ROOT / "bridge" / "phone" / "fm_radio.py"
+ENGINE = ROOT.parent / "chrono-services" / "phone" / "fm_radio.py"  # the engine is chrono-services'
 
 
 @pytest.fixture

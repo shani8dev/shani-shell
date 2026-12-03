@@ -31,7 +31,7 @@ export SHANI_BACKUP_PKEXEC=
 export SHANI_CHRONOA_AGENT=/work/dev/fake-chronoa-agent.py
 export SHANI_CHRONOA_SYSTEMCTL=/work/dev/fake-chronoa-systemctl.py
 export SHANI_CHRONOA_SYSTEMCTL_LOG=/tmp/fake-chronoa-systemctl/calls
-export SHANI_DEVWATCH_TOOL=/work/bridge/devwatch.py SHANI_FEEDS_TOOL=/work/bridge/feeds.py SHANI_MAIL_TOOL=/work/bridge/mail.py SHANI_AUTOSTART_TOOL=/work/bridge/autostart.py SHANI_MEDIAINFO_TOOL=/work/dev/fake-mediainfo.sh SHANI_EXIV2_TOOL=/work/dev/fake-exiv2.sh SHANI_KUNDALI_TOOL=/work/bridge/kundali.py SHANI_KUNDALI_FORECAST_TOOL=/work/bridge/kundali_forecast.py SHANI_KUNDALI_PANCHANG_TOOL=/work/bridge/panchang_times.py SHANI_KUNDALI_TODAY=2026-12-02
+export SHANI_DEVWATCH_TOOL=/work/bridge/devwatch.py SHANI_FEEDS_TOOL=/work/bridge/feeds.py SHANI_MAIL_TOOL=/work/bridge/mail.py SHANI_AUTOSTART_TOOL=/work/bridge/autostart.py SHANI_MEDIAINFO_TOOL=/work/dev/fake-mediainfo.sh SHANI_EXIV2_TOOL=/work/dev/fake-exiv2.sh SHANI_KUNDALI_TOOL=/jyotish/jyotish/kundali.py SHANI_KUNDALI_FORECAST_TOOL=/jyotish/jyotish/kundali_forecast.py SHANI_KUNDALI_PANCHANG_TOOL=/jyotish/jyotish/panchang_times.py SHANI_KUNDALI_TODAY=2026-12-02
 # devices plugged in: the real watcher over recorded udev events (dev/udev/, written
 # into the FIFO /tmp/udev-events by the suite), a second monitor through a niri
 # shim, a gaming mouse (fake ratbagctl), a security key (fake fido2-token and
@@ -154,27 +154,31 @@ L=/work/out/logs
 weston --backend=headless-backend.so --shell=kiosk-shell.so --width="${SHANI_WIDTH:-1920}" --height="${SHANI_SCREEN:-1080}" \
     --socket=wayland-parent --idle-time=0 --no-config >$L/weston.log 2>&1 &
 sleep 1.5
-# The phone service ships as a D-Bus-activated user service. Install the real
-# activation file here and stand in for its launcher with this checkout's
-# engines: a call to dev.shani.Shell.Phone then starts it exactly as it would
-# on an installed system. SHANI_PHONE_NO_DEVICES keeps the private test bus
+# The phone service is chrono-services' (checked out beside this repo and
+# mounted at /chrono-services), a D-Bus-activated user service. Install its real
+# activation file and the shell's frontend config, and stand in for its
+# launcher with that checkout: a call to dev.shani.Phone then starts it exactly
+# as on an installed system. SHANI_PHONE_NO_DEVICES keeps the private test bus
 # from borrowing any real hardware.
-install -Dm644 /work/data/dbus/dev.shani.Shell.Phone.service \
-    /usr/share/dbus-1/services/dev.shani.Shell.Phone.service
-cat > /usr/bin/shani-phone <<'LAUNCHER'
+export CHRONO_SERVICES_LIB=/chrono-services
+install -Dm644 /chrono-services/data/dbus/dev.shani.Phone.service \
+    /usr/share/dbus-1/services/dev.shani.Phone.service
+install -Dm644 /work/data/chrono-phone/50-shell.conf \
+    /usr/lib/chrono-services/phone.conf.d/50-shell.conf
+cat > /usr/bin/chrono-phone <<'LAUNCHER'
 #!/usr/bin/python3
-# the installed launcher's shape, with this checkout's engine package
+# the installed launcher's shape, with the chrono-services checkout
 import os
 import sys
 
 os.environ["SHANI_PHONE_NO_DEVICES"] = "1"
 if os.path.exists("/tmp/shani-dbus-address"):
     os.environ["DBUS_SESSION_BUS_ADDRESS"] = open("/tmp/shani-dbus-address").read().strip()
-sys.path.insert(0, "/work/bridge")
+sys.path.insert(0, "/chrono-services")
 from phone.service import main
 main()
 LAUNCHER
-chmod +x /usr/bin/shani-phone
+chmod +x /usr/bin/chrono-phone
 DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address=1 | head -1)
 export DBUS_SESSION_BUS_ADDRESS
 printf '%s' "$DBUS_SESSION_BUS_ADDRESS" > /tmp/shani-dbus-address

@@ -1,7 +1,7 @@
 # sourced by dev/shell-test.sh (or alone: sh dev/check.sh shell=kundali)
 # ---- Kundali: the chart sections against the real local astronomy module,
 #      then the window with its section chips. No network, no clock defaults.
-TOOL=/work/bridge/kundali.py
+TOOL=/jyotish/jyotish/kundali.py
 A11Y=${A11Y:-/testbed/lib/a11y_client.py}
 WHEN=1990-01-01T12:00:00Z
 LAT=28.6139

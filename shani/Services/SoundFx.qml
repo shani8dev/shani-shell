@@ -6,7 +6,7 @@ pragma Singleton
 // filter-chain with its built-in filters: no extra package, no DSP of ours.
 //
 // The shell writes one filter-chain config from the settings and runs it as
-// its own `pipewire -c` process: a virtual output, "ShaniOS sound effects",
+// its own `pipewire -c` process: a virtual output, "Shani OS sound effects",
 // that becomes the default and plays into the real one. Picking another
 // output in the sidebar makes that the target instead, and effects stay on.
 // Every change rebuilds the graph (PipeWire builds it once, at start).
@@ -173,8 +173,8 @@ context.modules = [
   { name = libpipewire-module-adapter }
   { name = libpipewire-module-filter-chain
     args = {
-      node.description = "ShaniOS sound effects"
-      media.name = "ShaniOS sound effects"
+      node.description = "Shani OS sound effects"
+      media.name = "Shani OS sound effects"
       filter.graph = {
         nodes = [
           ${nodes.join("\n          ")}
@@ -245,8 +245,8 @@ context.modules = [
   { name = libpipewire-module-adapter }
   { name = libpipewire-module-filter-chain
     args = {
-      node.description = "ShaniOS noise-cancelled microphone"
-      media.name = "ShaniOS noise-cancelled microphone"
+      node.description = "Shani OS noise-cancelled microphone"
+      media.name = "Shani OS noise-cancelled microphone"
       filter.graph = { nodes = [ { type = ladspa name = rnnoise plugin = "librnnoise_ladspa" label = noise_suppressor_stereo control = { "VAD Threshold (%)" = 50.0 } } ] }
       audio.channels = 2
       audio.position = [ FL FR ]

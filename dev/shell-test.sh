@@ -1817,7 +1817,7 @@ n0=$(q "['notificationSummaries'].count('Call from +919844444444')")
 echo '{"call": {"path": "/c/1", "number": "+919844444444", "state": "ringing-in", "incoming": true}}' > /tmp/modem-ask
 python3 - <<'PY'
 import json, pathlib, time
-p = pathlib.Path("/root/.local/state/shani-shell"); p.mkdir(parents=True, exist_ok=True)
+p = pathlib.Path("/root/.local/state/chrono-phone"); p.mkdir(parents=True, exist_ok=True)
 (p / "incoming-call.json").write_text(json.dumps({"id": "m1", "name": "Asha Patil", "number": "+919844444444", "line": "modem", "when": int(time.time())}))
 PY
 waitfor "d['incoming'] == 'Asha Patil'" 5 && result call-rings-on-card PASS || result call-rings-on-card FAIL "$(q "['incoming']")"
@@ -1976,7 +1976,7 @@ waitfor "not d['annotate']" 3 && result annotate-closes PASS || result annotate-
 rm -f /tmp/phone-call-actions
 python3 - <<'PY'
 import json, pathlib, time
-p = pathlib.Path("/root/.local/state/shani-shell"); p.mkdir(parents=True, exist_ok=True)
+p = pathlib.Path("/root/.local/state/chrono-phone"); p.mkdir(parents=True, exist_ok=True)
 (p / "incoming-call.json").write_text(json.dumps({"id": "p1", "name": "Asha Patil", "number": "9844444444", "line": "phone", "when": int(time.time())}))
 PY
 waitfor "d['incoming'].startswith('Asha Patil')" 5 && result phone-incoming-card PASS "$(q "['incoming']")" || result phone-incoming-card FAIL "$(q "['incoming']")"

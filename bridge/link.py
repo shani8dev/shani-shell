@@ -407,11 +407,11 @@ def cmd_call_action(call_id: str, action: str) -> dict:
         "call",
         "--session",
         "--dest",
-        "dev.shani.Shell.Phone",
+        "dev.shani.Phone",
         "--object-path",
-        "/dev/shani/Shell/Phone/Calls",
+        "/dev/shani/Phone/Calls",
         "--method",
-        "dev.shani.Shell.Phone.Calls." + method,
+        "dev.shani.Phone.Calls." + method,
         str(row.get("line") or ""),
     ]
     try:

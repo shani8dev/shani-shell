@@ -51,8 +51,8 @@ REMOTE_KEYS = (
 RECEIVE_KEY = "phone-control-enabled"
 REMOTE_KEY = "phone-remote-enabled"
 FINDABLE_KEY = "phone-link-findable"
-DBUS_DEST = "dev.shani.Shell.Phone"
-DBUS_PATH = "/dev/shani/Shell/Phone"
+DBUS_DEST = "dev.shani.Phone"
+DBUS_PATH = "/dev/shani/Phone"
 DEFAULT_ON = ("bluetooth-media-remote-enabled", "modem-call-enabled")
 
 #: The 14 background switches, in the order they appear in settings.KEYS.

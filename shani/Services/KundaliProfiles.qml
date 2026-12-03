@@ -20,7 +20,7 @@ Singleton {
     property var outlook: ({})            // id -> the last forecast, for the window
     property var sent: ({})               // "id|date|what" -> true: a notice goes out once
     property string checkedOn: ""          // the day the morning check last ran
-    readonly property string tool: Quickshell.env("SHANI_KUNDALI_FORECAST_TOOL") || "/usr/lib/shani-shell/kundali_forecast.py"
+    readonly property string tool: Quickshell.env("SHANI_KUNDALI_FORECAST_TOOL") || "/usr/lib/jyotish-engine/kundali_forecast.py"
     readonly property string file: Quickshell.statePath("kundali-profiles.json")
     // the harness's stand-in for today (dev/session.sh): a fixed day to check against
     readonly property string todayOverride: Quickshell.env("SHANI_KUNDALI_TODAY") || ""

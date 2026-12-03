@@ -4,8 +4,8 @@
 Only thing it does is write the caller card bridge/link.py's `incoming`
 command reads, atomically, where the shell looks for it:
   $SHANI_PHONE_STATE_HOME/incoming-call.json            (when set)
-  $XDG_STATE_HOME/shani-shell/incoming-call.json        (default)
-  ~/.local/state/shani-shell/incoming-call.json         (XDG fallback)
+  $XDG_STATE_HOME/chrono-phone/incoming-call.json        (default)
+  ~/.local/state/chrono-phone/incoming-call.json         (XDG fallback)
 
 No socket, no D-Bus, no phone: the card is a file. The shell's
 `callAction <id> answer|decline` clears it and appends to the actions log;
@@ -43,7 +43,7 @@ def state_dir() -> Path:
     base = os.environ.get("XDG_STATE_HOME") or os.path.join(
         os.path.expanduser("~"), ".local", "state"
     )
-    return Path(base) / "shani-shell"
+    return Path(base) / "chrono-phone"
 
 
 def card() -> Path:

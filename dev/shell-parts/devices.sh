@@ -64,7 +64,7 @@ python3 "$BT" pair 0C:52:34:9A:1B:2C >/dev/null 2>&1
 python3 - <<'PY'
 import json, os
 p = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
-                 "shani-shell", "sip-accounts.json")
+                 "chrono-phone", "sip-accounts.json")
 os.makedirs(os.path.dirname(p), exist_ok=True)
 json.dump({"accounts": [{"id": "devtest01", "name": "Test line",
                          "username": "devtest01", "password": "offline",

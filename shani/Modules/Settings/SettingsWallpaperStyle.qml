@@ -118,7 +118,7 @@ ColumnLayout {
     }
     Text {
         visible: Matugen.available === false
-        text: Tr.t("matugen is not installed — colours from a picture need it (ShaniOS ships it)")
+        text: Tr.t("matugen is not installed — colours from a picture need it (Shani OS ships it)")
         color: Theme.danger
         font.family: Theme.font
         font.pixelSize: Theme.type("small")

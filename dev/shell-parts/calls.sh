@@ -7,7 +7,7 @@
 A11Y=${A11Y:-/testbed/lib/a11y_client.py}
 CALL_TOOL=/work/dev/fake-phone-call.py
 ACTIONS=/tmp/phone-call-actions
-DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/shani-shell"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/chrono-phone"
 CONTACTS="$DATA_HOME/contacts"
 CALLS_FILE="$DATA_HOME/calls.json"
 CALLS_BACKUP=/tmp/calls-part-backup.json
@@ -62,7 +62,7 @@ VCF
 python3 - <<'PY'
 import json, os
 p = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
-                 "shani-shell", "sip-accounts.json")
+                 "chrono-phone", "sip-accounts.json")
 os.makedirs(os.path.dirname(p), exist_ok=True)
 json.dump({"accounts": [{"id": "calltest01", "name": "Test line",
                          "username": "calltest01", "password": "offline",
@@ -77,8 +77,8 @@ PY
 # part of the session starts the service by hand. A plain method call must
 # therefore bring it up and answer with the seeded line, and only one process
 # may own the line. SHANI_PHONE_NO_DEVICES keeps it off real hardware.
-SERVICE=dev.shani.Shell.Phone
-CALLS_PATH=/dev/shani/Shell/Phone/Calls
+SERVICE=dev.shani.Phone
+CALLS_PATH=/dev/shani/Phone/Calls
 before=absent
 busctl --user status "$SERVICE" >/dev/null 2>&1 && before=present
 activated=$(timeout 40 gdbus call --session --dest "$SERVICE" \

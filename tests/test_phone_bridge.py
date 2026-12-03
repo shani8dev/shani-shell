@@ -311,7 +311,7 @@ def test_the_main_entry_point_rejects_a_command_it_does_not_know():
 
 
 def test_the_vendored_backends_import_without_gtk():
-    """The copy in bridge/phone is what the bridge uses, and importing the
+    """The phone package (chrono-services) is what the bridge uses, and importing the
     parts it needs must not pull in gi (there is no GTK in the shell's runtime)."""
     # Other tests in the suite legitimately import gi (D-Bus agents), so check
     # only that importing these backends does not *add* it in a fresh process.
@@ -321,7 +321,7 @@ def test_the_vendored_backends_import_without_gtk():
         "print('gi' in sys.modules)"
     )
     env = dict(os.environ)
-    env["PYTHONPATH"] = str(ROOT / "bridge")
+    env["PYTHONPATH"] = os.pathsep.join((str(ROOT / "bridge"), os.environ.get("CHRONO_SERVICES_LIB", "")))
     out = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, env=env
     )
@@ -458,12 +458,12 @@ def test_call_action_clears_then_answers_on_the_line(monkeypatch):
         "call",
         "--session",
         "--dest",
-        "dev.shani.Shell.Phone",
+        "dev.shani.Phone",
         "--object-path",
-        "/dev/shani/Shell/Phone/Calls",
+        "/dev/shani/Phone/Calls",
     ]
     assert argv[7] == "--method"
-    assert argv[8] == "dev.shani.Shell.Phone.Calls.Answer"
+    assert argv[8] == "dev.shani.Phone.Calls.Answer"
     assert argv[9] == "landline"
 
 
@@ -478,7 +478,7 @@ def test_decline_hangs_up(monkeypatch):
         link.subprocess, "run", lambda argv, **kw: seen.append(argv) or Done()
     )
     assert link.cmd_call_action("c2", "decline")["ok"] is True
-    assert seen[0][8] == "dev.shani.Shell.Phone.Calls.Hangup"
+    assert seen[0][8] == "dev.shani.Phone.Calls.Hangup"
     assert seen[0][9] == "sip-abc"
 
 
@@ -533,7 +533,7 @@ def test_a_ring_is_written_atomically_with_private_permissions(tmp_path, monkeyp
 
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
     row = call_state.ring("c1", "Asha", "12345", "landline")
-    target = tmp_path / "shani-shell" / "incoming-call.json"
+    target = tmp_path / "chrono-phone" / "incoming-call.json"
     assert json.loads(target.read_text()) == row
     assert target.stat().st_mode & 0o777 == 0o600
     assert not (target.with_name("incoming-call.json.tmp")).exists()
@@ -572,7 +572,7 @@ def test_call_action_is_logged_for_the_live_check(monkeypatch, tmp_path):
 def test_contacts_read_a_real_vcard_folder(tmp_path, monkeypatch):
     from phone import contacts as real
 
-    folder = tmp_path / "shani-shell" / "contacts"
+    folder = tmp_path / "chrono-phone" / "contacts"
     folder.mkdir(parents=True)
     (folder / "asha.vcf").write_text(
         "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Asha Patil\r\n"
@@ -596,7 +596,7 @@ def test_an_old_ring_is_gone_and_clear_respects_the_id(tmp_path, monkeypatch):
 
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
     call_state.ring("c1", "Asha", "123", "landline")
-    target = tmp_path / "shani-shell" / "incoming-call.json"
+    target = tmp_path / "chrono-phone" / "incoming-call.json"
     old = json.loads(target.read_text())
     old["when"] = int(time.time()) - 91
     target.write_text(json.dumps(old))

@@ -281,5 +281,5 @@ def test_window_offers_every_watch_action_with_plain_names():
         assert call in w, call
     assert 'accessibleName: Tr.t("Set raise to wake %1", modelData[1])' in w
     assert 'Tr.t("Hello from this computer")' in w
-    for banned in ("ShaniOS", "Da Fit", "Wear OS"):
+    for banned in ("ShaniOS", "Shani OS", "Da Fit", "Wear OS"):
         assert banned not in w, banned

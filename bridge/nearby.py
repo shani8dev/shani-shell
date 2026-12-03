@@ -134,7 +134,7 @@ class Me:
         d = {
             "alias": self.alias,
             "version": "2.1",
-            "deviceModel": "ShaniOS",
+            "deviceModel": "Shani OS",
             "deviceType": "desktop",
             "fingerprint": self.fingerprint,
             "port": PORT,

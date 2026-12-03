@@ -30,6 +30,9 @@ import os
 import socket
 import socketserver
 import sys
+
+# the phone package (paths.migrate_old_state) is chrono-services'
+sys.path.insert(1, os.environ.get("CHRONO_SERVICES_LIB", "/usr/lib/chrono-services"))
 import threading
 
 import gi

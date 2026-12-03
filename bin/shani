@@ -14,7 +14,7 @@ already exposes
     shani state --json
     shani install node          (a command-line tool: Nix; an app: Flathub)
     shani update                (the apps: Flathub, snaps, Nix tools)
-    shani upgrade               (ShaniOS itself, through shani-deploy)
+    shani upgrade               (Shani OS itself, through shani-deploy)
 
 Groups mirror the shell's surfaces; every command either drives the shell,
 reads live state as JSON, or hands off to shani-doctor. Exit 0 on success,
@@ -883,7 +883,7 @@ def _os_status() -> dict:
 
 
 def _cmd_upgrade(args) -> int:
-    """ShaniOS itself: a new image into the other slot (shani-deploy), used from the next restart."""
+    """Shani OS itself: a new image into the other slot (shani-deploy), used from the next restart."""
     if args.gui:
         try:
             _ipc("settingsCategory", "updates")
@@ -896,7 +896,7 @@ def _cmd_upgrade(args) -> int:
         return 1
     if args.check:
         return subprocess.run(["shani-deploy", "--status", "--check", "--json"]).returncode
-    print("ShaniOS: writing the new version to the other slot (shani-deploy); it is used from the next restart")
+    print("Shani OS: writing the new version to the other slot (shani-deploy); it is used from the next restart")
     return subprocess.run(["pkexec", "shani-deploy"]).returncode
 
 
@@ -921,14 +921,14 @@ def _cmd_update(args) -> int:
         args.gui = False
         rc |= _cmd_upgrade(args)
     elif _os_status().get("update_available"):
-        print("A new ShaniOS is available: shani upgrade")
+        print("A new Shani OS is available: shani upgrade")
     return 1 if rc else 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=PROG,
-        description="ShaniOS command center: drive the desktop and Chronoa "
+        description="Shani OS command center: drive the desktop and Chronoa "
                     "from the terminal, the way an agent would.",
     )
     sub = parser.add_subparsers(dest="command", metavar="GROUP_OR_COMMAND")
@@ -967,9 +967,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_search)
     p = sub.add_parser("update", help="update the apps: Flathub, snaps, Nix command-line tools (live, no restart)")
     p.add_argument("--check", action="store_true", help="only list what would be updated")
-    p.add_argument("--all", action="store_true", help="and upgrade ShaniOS too")
+    p.add_argument("--all", action="store_true", help="and upgrade Shani OS too")
     p.set_defaults(func=_cmd_update)
-    p = sub.add_parser("upgrade", help="upgrade ShaniOS through shani-deploy (used from the next restart)")
+    p = sub.add_parser("upgrade", help="upgrade Shani OS through shani-deploy (used from the next restart)")
     p.add_argument("--check", action="store_true", help="only say whether a new version is out")
     p.add_argument("--gui", action="store_true", help="open Settings > Updates instead")
     p.set_defaults(func=_cmd_upgrade)

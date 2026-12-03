@@ -767,12 +767,12 @@ PY
     # a ring is the shell's own card, driven by the phone backend's call state
     python3 - <<'PY'
 import json, pathlib, time
-p = pathlib.Path("/root/.local/state/shani-shell"); p.mkdir(parents=True, exist_ok=True)
+p = pathlib.Path("/root/.local/state/chrono-phone"); p.mkdir(parents=True, exist_ok=True)
 (p / "incoming-call.json").write_text(json.dumps({"id": "r1", "name": "Asha Patil", "number": "+919844444444", "line": "modem", "when": int(time.time())}))
 PY
     waitfor "d['incoming'].startswith('Asha Patil')" 10
     sleep 0.5; capture_current modem-call 0.5         # the call card and the call
-    python3 -c 'import pathlib; pathlib.Path("/root/.local/state/shani-shell/incoming-call.json").unlink(missing_ok=True)'
+    python3 -c 'import pathlib; pathlib.Path("/root/.local/state/chrono-phone/incoming-call.json").unlink(missing_ok=True)'
     echo '{"call": {"path": "/c/1", "number": "+919844444444", "state": "terminated", "incoming": true}}' > /tmp/modem-ask
     sleep 1
     ipc_line textMessage +919822222222; sleep 1.2

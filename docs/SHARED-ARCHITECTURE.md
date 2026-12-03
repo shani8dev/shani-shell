@@ -29,7 +29,8 @@ the way.
 - The same logic lives more than once:
   - phone/watch/landline engines in `shani-shell/bridge/phone` **and**
     `shani-link/shani_link` (12+ files already drifted, up to 289 lines);
-    two D-Bus services (`dev.shani.Link`, `dev.shani.Shell.Phone`) with two
+    two D-Bus services (`dev.shani.Link`, `dev.shani.Shell.Phone`; one since
+    Phase 2, `dev.shani.Phone`) with two
     data homes, and nothing ships a unit for the shell's one;
   - system logic three times: Cassini's 75 tabs (44k lines, all mixed into
     GTK), the shell's `system_*` bridges, Chronoa/extras skills;
@@ -45,13 +46,13 @@ the way.
 UIs (no logic)      shani-shell (QML)    GTK UIs (Cassini, Link, Backup, Chronoa-gtk)    Chronoa TUI    Chronoa skills + MCP    CLI
                           \_____ drawn from the registry ______/                      \__ generated from it __/
 Capability registry  one description per capability: method, inputs/outputs, words, privilege, consent, page
-Domain services      <backends>-<domain>: Varlink over a Unix socket, socket-activated, push events
+Domain services      chrono-services-<domain>: Varlink over a Unix socket, socket-activated, push events
 OS commands          shani-deploy: run as root through polkit, contract-tested
 ```
 
 1. **OS commands** (`shani-deploy`): root work only, behind polkit. Unchanged,
    but every caller is contract-tested against the real parser.
-2. **Domain services** (new repo **`<backends>`**): one Python
+2. **Domain services** (new repo **`chrono-services`**): one Python
    package per domain (`phone`, `system`, `backup`, `containers`, `network`,
    `disks`, `updates`, ...). GLib/Gio/Gst allowed, **GTK and Qt never**. Each
    domain runs as a small user service speaking **Varlink** (JSON over a Unix
@@ -84,7 +85,7 @@ OS commands          shani-deploy: run as root through polkit, contract-tested
    functions that return plain data (dicts/lists), never into a GTK tab, a QML
    file or a bridge's `main()`. A bridge is: parse argv, call a function, print
    JSON. In a GTK app, move logic you touch out of the widget code into such a
-   module in the same repo: it moves to `<backends>` later as-is.
+   module in the same repo: it moves to `chrono-services` later as-is.
 3. **Data and codes from backends, words in UIs.** A backend returns stable
    keys and codes (`"status": "warn"`, `"name": "btrfs_scrub"`); the UI owns the
    sentence. Where a backend must carry a human message, keep it short and
@@ -113,6 +114,29 @@ OS commands          shani-deploy: run as root through polkit, contract-tested
     `docs/CAPABILITY-INVENTORY.md` lists what each engine offers, what the
     shell has, and the gaps in order.
 
+## Done (2026-12-03): Phase 2, the phone domain
+
+- `chrono-services/phone` is the one implementation. The merge itself was
+  small: the shell had vendored Shani Link's engines byte-for-byte on
+  2026-11-22, so its copy held everything Shani Link had; Chronoa's
+  modules were already aliases. What the shell's copy had lost was the
+  desktop path (incoming calls as notifications on GNOME/Plasma), so the UI
+  became **configuration**: `phone/frontend.py` (`shell` | `desktop`, app
+  name, desktop id, the app "Call back" opens), shipped as a drop-in by each
+  UI package, and `phone/ringer.py`, the one way every line rings.
+- One service: `chrono-phone` owns **`dev.shani.Phone`** (`/dev/shani/Phone`),
+  D-Bus activation and a user unit enabled for every session. No
+  aliases for `dev.shani.Link` / `dev.shani.Shell.Phone`: nothing was
+  released, so every caller changed in the same step (see Names).
+- One data home, `chrono-phone/` in each XDG home, moved once from
+  `shani-link/` and the phone files in `shani-shell/`.
+- Clients: the shell (QML and bridges; `data/chrono-phone/50-shell.conf`),
+  Shani Link's window (`shani_link.<engine>` aliases `phone.<engine>`;
+  `40-link.conf`), Chronoa (`_link.py` finds `/usr/lib/chrono-services`).
+- Tests: Shani Link's engine suite runs against the merged package in both
+  frontends (733 pass), on buses that never reach the person's.
+- Not yet proven on hardware: a real phone, line and watch.
+
 ## Phases
 
 Each phase ends green and pushable on its own.
@@ -121,7 +145,7 @@ Each phase ends green and pushable on its own.
 |---|---|---|
 | 0 | **Spike.** System health as one Varlink domain service: a read and an action, called from QML (Quickshell `Socket`), Python and `varlinkctl`; one settings page drawn from the registry in both QML and GTK. | All four work in the shell harness and on a testbed boot, and a call is faster than spawning a bridge. If `Socket` falls short, fall back to one long-lived bridge process per domain speaking the same JSON on stdin/stdout; the registry and everything above stay. |
 | 1 | **Inventory.** One table, capability by implementation (Cassini tab / shell bridge / Chronoa skill / extras tool / Link engine), and which copy is best. Kept in `shani-shell/docs/CAPABILITY-INVENTORY.md`. Also: which Cassini tabs only repeat GNOME/Plasma's own settings and need no port. | Every capability has a chosen source. |
-| 2 | **Phone domain.** The two engine copies merged file by file into `<backends>-phone`; one service, one bus/socket name (the old names kept as aliases for a release), one data home with a first-start move from `~/.config/shani-link` and `~/.config/shani-shell`. The shell, Link's window and Chronoa become clients. Ships a unit (fixes the never-started service). | Calls, texts and the watch work from the shell and Chronoa at once on a real boot; the old copies are shims; the landline media engine (`ua`/`media`/`video`) moved, not changed. |
+| 2 | **Phone domain.** The two engine copies merged file by file into `chrono-services-phone`; one service, one bus/socket name (the old names kept as aliases for a release), one data home with a first-start move from `~/.config/shani-link` and `~/.config/shani-shell`. The shell, Link's window and Chronoa become clients. Ships a unit (fixes the never-started service). | Calls, texts and the watch work from the shell and Chronoa at once on a real boot; the old copies are shims; the landline media engine (`ua`/`media`/`video`) moved, not changed. |
 | 3 | **The shell's bridges become domain services,** area by area, wrapped in place (their functions are already GTK-free). The QML keeps working through shims, then switches to the socket. | Per area: shell suite + live parts green on the service. |
 | 4 | **Backup split:** `shani-backup` (command + library) and `shani-backup-gtk`. Niri drops the GTK half. | Niri image has no GTK from `shani-backup`. |
 | 5 | **Chronoa without GTK:** engine package and `shani-chronoa-gtk`; skills come from the registry; the shell builds QML for the remaining Chronoa windows (`shani-chronoa/docs/HEADLESS.md`); Settings starts the engine, not the GTK app; `shani-link` becomes an optional dependency. | Niri image has no GTK from our packages. |
@@ -134,11 +158,11 @@ Each phase ends green and pushable on its own.
 | Today | After |
 |---|---|
 | `shani-chronoa` (engine + GTK) | `shani-chronoa` (engine) + `shani-chronoa-gtk` |
-| `shani-link` (engines + GTK app) | engines in `<backends>-phone`; `shani-link` is a GTK window only |
+| `shani-link` (engines + GTK app) | engines in `chrono-services-phone`; `shani-link` is a GTK window only |
 | `shani-backup` (command + GTK) | `shani-backup` + `shani-backup-gtk` |
-| shell `bridge/` | `shani-shell` depends on the `<backends>-*` it uses |
-| — | one `<backends>` repo, a split PKGBUILD: `<backends>-{phone,system,backup,...}` |
-| ShaniOS specifics scattered in each project | one ShaniOS extras package: the `shani-deploy`/`gen-efi` providers and the vendor config for <backends>, `chronoa` and the shell |
+| shell `bridge/` | `shani-shell` depends on the `chrono-services-*` it uses |
+| — | one `chrono-services` repo, a split PKGBUILD: `chrono-services-{phone,system,backup,...}` |
+| ShaniOS specifics scattered in each project | one ShaniOS extras package: the `shani-deploy`/`gen-efi` providers and the vendor config for chrono-services, `chronoa` and the shell |
 
 GNOME, Plasma and COSMIC images add the `-gtk` UIs; niri does not.
 
@@ -147,9 +171,9 @@ GNOME, Plasma and COSMIC images add the `-gtk` UIs; niri does not.
 Distro-neutral names for what any distribution can use, `shani-` for what is
 ShaniOS's own (the backends' name is still open):
 
-- **The shared backends repo: name not decided yet** (to be a plain,
-  descriptive, distro-neutral name). Written `<backends>` below; packages
-  `<backends>-<domain>`, command `<backends> <domain> <action>`.
+- **The shared backends repo: `chrono-services`** (decided 2026-12-03):
+  packages `chrono-services-<domain>` (one `chrono-services` package while
+  phone is the only domain), command `chrono-services <domain> <action>`.
 - **`chrono-shell`** (Chrono Shell) - the desktop shell (today `shani-shell`;
   to be renamed), and **`chronoa`** - the Chrono Assistant (today
   `shani-chronoa`; to be renamed): one distro-neutral "Chrono" family
@@ -176,11 +200,11 @@ change and every caller in one commit). Inside, every domain is a separate
 part with strict boundaries, and at runtime each is its own service:
 
 ```
-<backends>/<domain>/
+chrono-services/<domain>/
   <domain>.varlink   the contract: methods, types, privilege, consent (the one file to edit)
   service.py         the implementation: plain functions returning data
   stand_in.py        generated from the contract: the fake every test (here and in UIs) uses
-  cli.py             generated: `<backends> <domain> <action> [--json]`
+  cli.py             generated: `chrono-services <domain> <action> [--json]`
   qml/<Domain>.qml   generated client for the shell
   client.py          generated client for GTK apps and Chronoa
   tests/
@@ -211,7 +235,7 @@ the way systemd, PipeWire, NetworkManager and PackageKit are reused:
    the providers for `shani-deploy` and `gen-efi` ship with `shani-deploy`
    itself (ShaniOS-only - no other distribution will have these tools), and
    the vendor config for
-   <backends>, `chronoa` and the shell (names, branding, default apps, image
+   chrono-services, `chronoa` and the shell (names, branding, default apps, image
    paths) - the pattern of `fedora-release` or `ubuntu-settings`. The neutral
    projects never name ShaniOS in code.
 4. **Branding and paths are configuration** (vendor config files, build

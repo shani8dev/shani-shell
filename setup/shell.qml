@@ -472,7 +472,7 @@ ShellRoot {
                                 }
                                 ColumnLayout {
                                     spacing: 0
-                                    Text { text: "ShaniOS"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15 * Theme.fontScale; font.weight: Font.DemiBold }
+                                    Text { text: "Shani OS"; color: Theme.text; font.family: Theme.font; font.pixelSize: 15 * Theme.fontScale; font.weight: Font.DemiBold }
                                     Text { text: root.t("firstSetup"); color: Theme.dim; font.family: Theme.font; font.pixelSize: 10 * Theme.fontScale }
                                 }
                                 Item { Layout.fillWidth: true }

@@ -19,7 +19,7 @@ List prints a JSON array; writes print {"ok": true, "uid": "…"} (import prints
 {"ok": true, "count": N}). Exit 3 is bad input (malformed JSON, no name, no uid,
 unknown command). There is no "no service" state: an absent folder is an empty
 book, and the first write creates it. The book lives in the shell's vCard folder —
-`$XDG_DATA_HOME/shani-shell/contacts/` (see `phone/contacts.py`: `folder()` and
+`$XDG_DATA_HOME/chrono-phone/contacts/` (see chrono-services' `phone/contacts.py`: `folder()` and
 `paths.data_home()`) — one `.vcf` per contact, named by its UID.
 `SHANI_CONTACTS_DIR` overrides that folder for tests.
 
@@ -46,6 +46,9 @@ import re
 import shlex
 import subprocess
 import sys
+
+# the phone package is chrono-services'
+sys.path.insert(1, os.environ.get("CHRONO_SERVICES_LIB", "/usr/lib/chrono-services"))
 import tempfile
 import unicodedata
 import uuid
@@ -68,7 +71,7 @@ def folder() -> Path:
         if configured and Path(configured).is_absolute()
         else Path.home() / ".local" / "share"
     )
-    return base / "shani-shell" / "contacts"
+    return base / "chrono-phone" / "contacts"
 
 
 # --- searching and sorting (the documented rules of contacts.py) -----------------

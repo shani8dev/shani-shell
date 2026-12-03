@@ -155,8 +155,8 @@ AppWindow {
     }
 
     // ---- running the bridge --------------------------------------------------
-    readonly property string scriptPath: Quickshell.env("SHANI_KUNDALI_TOOL") || "/usr/lib/shani-shell/kundali.py"
-    readonly property string timesTool: Quickshell.env("SHANI_KUNDALI_PANCHANG_TOOL") || "/usr/lib/shani-shell/panchang_times.py"
+    readonly property string scriptPath: Quickshell.env("SHANI_KUNDALI_TOOL") || "/usr/lib/jyotish-engine/kundali.py"
+    readonly property string timesTool: Quickshell.env("SHANI_KUNDALI_PANCHANG_TOOL") || "/usr/lib/jyotish-engine/panchang_times.py"
     function loadTimes() {
         timesProc.command = ["python3", win.timesTool, win.dateInput, String(win.place.lat),
                              String(win.place.lon), win.place.timezone || ""];
@@ -235,7 +235,7 @@ AppWindow {
 
     // the days ahead for the chart on screen (the same forecast the notices use)
     property var ahead: null
-    readonly property string forecastTool: Quickshell.env("SHANI_KUNDALI_FORECAST_TOOL") || "/usr/lib/shani-shell/kundali_forecast.py"
+    readonly property string forecastTool: Quickshell.env("SHANI_KUNDALI_FORECAST_TOOL") || "/usr/lib/jyotish-engine/kundali_forecast.py"
     function loadAhead() {
         win.ahead = null;
         aheadProc.command = ["python3", win.forecastTool, win.birthArg(), String(win.place.lat), String(win.place.lon),

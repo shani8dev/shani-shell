@@ -80,6 +80,10 @@ box() {
     # IPC_LOCK: the keyring daemon locks its memory (secrets never reach swap) or will not start
     # CHRONOA=real: the real shani-chronoa from beside this repo, on the host
     # network for the model on 127.0.0.1:8765. Phone backends ship in this tree.
+    # the Kundali engine is its own repo (jyotish-engine), checked out beside this one
+    # the phone service is chrono-services', checked out beside this one
+    cs=; [ -d "$REPO/../chrono-services/phone" ] && cs="-v $(cd "$REPO/../chrono-services" && pwd):/chrono-services:ro"
+    je=; [ -d "$REPO/../jyotish-engine/jyotish" ] && je="-v $(cd "$REPO/../jyotish-engine" && pwd):/jyotish:ro"
     ch=; [ "${CHRONOA:-}" = real ] && ch="-e CHRONOA=real --network=host -v $(cd "$REPO/../shani-chronoa" && pwd):/chronoa:ro"
     # SHANI_ONLINE=1: the real web services where the suite has stand-ins (Maps)
     on=; [ "${SHANI_ONLINE:-}" = 1 ] && on="-e SHANI_ONLINE=1"
@@ -99,7 +103,7 @@ box() {
     mem="--memory=${SHANI_CHECK_MEMORY:-6g} --memory-swap=${SHANI_CHECK_MEMORY:-6g}"
     # PYTHONDONTWRITEBYTECODE: no root-owned __pycache__ left in the checkout
     # (only sudo could remove a worktree the box had run in)
-    docker run --rm --cap-add SYS_PTRACE --cap-add IPC_LOCK -e PYTHONDONTWRITEBYTECODE=1 $mem $tb $ch $on $ff $layouts $shape -v "$REPO":/work "$@"
+    docker run --rm --cap-add SYS_PTRACE --cap-add IPC_LOCK -e PYTHONDONTWRITEBYTECODE=1 $mem $tb $je $cs $ch $on $ff $layouts $shape -v "$REPO":/work "$@"
 }
 run() {
     case "$1" in
