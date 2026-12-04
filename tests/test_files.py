@@ -237,7 +237,7 @@ def test_the_surface_is_wired_into_the_shell():
     shell = read(SHELL)
     assert "import qs.Modules.Files" in shell
     assert (
-        'LazyLoader { active: (Ui.files) && source !== ""; source: (Ui.files) ? "Modules/Files/FilesPanel.qml" : "" }'
+        'LazyLoader { active: (Ui.files || filesKeep.made) && source !== ""; source: (Ui.files || filesKeep.made) ? "Modules/Files/FilesPanel.qml" : "" }'
         in shell
     )
     assert "function filesOpen(path: string)" in shell

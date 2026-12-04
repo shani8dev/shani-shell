@@ -226,7 +226,11 @@ ShellRoot {
     LazyLoader { active: (Ui.pdfSigner) && source !== ""; source: (Ui.pdfSigner) ? "Modules/PdfSigner/PdfSignerPanel.qml" : "" }
     LazyLoader { active: (Ui.diskUsage) && source !== ""; source: (Ui.diskUsage) ? "Modules/DiskUsage/DiskUsagePanel.qml" : "" }
     LazyLoader { active: (Ui.disks) && source !== ""; source: (Ui.disks) ? "Modules/Disks/DisksWindow.qml" : "" }
-    LazyLoader { active: (Ui.files) && source !== ""; source: (Ui.files) ? "Modules/Files/FilesPanel.qml" : "" }
+    // Files, once opened, is kept: made again at every open, its window took the
+    // GUI thread while its first answers (places, stars, the folder) waited
+    LazyLoader { active: (Ui.files || filesKeep.made) && source !== ""; source: (Ui.files || filesKeep.made) ? "Modules/Files/FilesPanel.qml" : "" }
+    QtObject { id: filesKeep; property bool made: false }
+    Connections { target: Ui; function onFilesChanged() { if (Ui.files) filesKeep.made = true; } }
     LazyLoader { active: (Ui.terminalApp) && source !== ""; source: (Ui.terminalApp) ? "Modules/Terminal/TerminalAppWindow.qml" : "" }
     LazyLoader { active: (FilePicker.shown) && source !== ""; source: (FilePicker.shown) ? "Modules/FilePicker/FilePickerPanel.qml" : "" }
     LazyLoader { active: (Ui.videoTrimmer) && source !== ""; source: (Ui.videoTrimmer) ? "Modules/VideoTrimmer/VideoTrimmerPanel.qml" : "" }
