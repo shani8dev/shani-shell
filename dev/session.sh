@@ -10,6 +10,14 @@ export LANG=C.UTF-8 PYTHONUTF8=1
 export SHANI_OSK_LAYOUT_TOOL=/work/bridge/osk-layout.py SHANI_OSK_PREDICT_TOOL=/work/bridge/osk-predict.py SHANI_SEARCH_PROVIDERS_TOOL=/work/bridge/search-providers.py
 # voice typing without Chronoa in the image: whisper.cpp and its tiny model
 export SHANI_DICTATE_TOOL=/work/bridge/dictate.py SHANI_DICTATE_ENGINE=whisper-cli
+# this box draws with llvmpipe: the shell would turn its effects down for every
+# check (Common/Rendering). Tested as on a machine with a GPU; the render-lite
+# part restarts the shell with SHANI_RENDERER=llvmpipe for the other side
+# no journald in this box: crashes come from a file the notices part appends
+# systemd-coredump-shaped JSON lines to (Services/Crashes)
+: > /tmp/fake-coredumps.jsonl
+export SHANI_CRASH_FEED="tail -n 0 -F /tmp/fake-coredumps.jsonl"
+export SHANI_RENDER_TOOL=/work/bridge/render.py SHANI_RENDERER="${SHANI_RENDERER-Test GPU (harness)}"
 export SHANI_WHISPER_MODEL=/opt/whisper/ggml-tiny.en.bin
 # no Bluetooth in a container: a stand-in for bridge/bt-agent.py (tests/test_bt_agent.py
 # runs the real one against a fake BlueZ) that asks what /tmp/bt-ask holds

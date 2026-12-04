@@ -735,6 +735,17 @@ Variants {
                     onClicked: Ui.openClocks("timer")
                 }
 
+                // an update ready, or one waiting for a restart: shown only then, and
+                // opens Updates (the notification alone was easy to miss)
+                Chip {
+                    visible: Updates.available || Updates.rebootNeeded
+                    icon: Updates.rebootNeeded ? "system-reboot" : "software-update-available"
+                    tint: Theme.accent
+                    label: Updates.rebootNeeded ? Tr.t("Restart") : Tr.t("Update")
+                    hint: Updates.rebootNeeded ? Tr.t("A new version is ready - restart to use it")
+                                               : Tr.t("A new version of the system is ready")
+                    onClicked: Ui.openSettings("updates")
+                }
                 // recording + privacy: always visible when true, never hidden in a menu
                 Chip {
                     visible: Recorder.recording

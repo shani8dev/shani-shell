@@ -69,6 +69,7 @@ class Logind:
         if going:
             self.emit({"type": "logind", "op": "sleep"})
         else:
+            self.emit({"type": "logind", "op": "wake"})     # how much a sleep cost (Services/Power)
             self._inhibit()         # awake again: hold the delay for next time
 
     # ---- out ---------------------------------------------------------------

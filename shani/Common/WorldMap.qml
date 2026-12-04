@@ -164,12 +164,12 @@ Item {
         border.color: Theme.alpha(Theme.accent, 0.65)
         opacity: 0
         SequentialAnimation on opacity {
-            running: map.showMarker && !Settings.data.reduceMotion
+            running: map.showMarker && !Settings.lessMotion
             loops: Animation.Infinite
             NumberAnimation { from: 0.75; to: 0; duration: Theme.mot(1800); easing.type: Easing.OutQuad }
         }
         SequentialAnimation on scale {
-            running: map.showMarker && !Settings.data.reduceMotion
+            running: map.showMarker && !Settings.lessMotion
             loops: Animation.Infinite
             NumberAnimation { from: 0.55; to: 1.5; duration: Theme.mot(1800); easing.type: Easing.OutQuad }
         }

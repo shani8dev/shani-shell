@@ -84,9 +84,21 @@ Singleton {
             }
         }
     }
+    // A key press steps 5 % (delta), landing on whole steps (40, 45, 50 % - not
+    // 42, 47 after a drag), and 1 % at a time at 5 % and below: in a dark room
+    // the useful levels are 1-5 %, and a 5 % step jumped from barely-on to glare.
     function step(delta) {
-        if (available)
-            set(value + delta);
+        if (!available)
+            return;
+        set(stepped(Math.round(value * 100), delta) / 100);
+    }
+    function stepped(pct, delta) {
+        const big = Math.max(1, Math.round(Math.abs(delta) * 100));
+        if (delta > 0)
+            return Math.min(100, pct < 5 ? pct + 1 : Math.floor(pct / big) * big + big);
+        if (pct <= 5)
+            return Math.max(1, pct - 1);
+        return Math.max(5, Math.ceil(pct / big) * big - big);
     }
     function toggleTorch() {
         if (torch === "")

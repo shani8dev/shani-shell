@@ -28,6 +28,50 @@ Singleton {
     Component.onCompleted: { PowerState.onBattery = onBattery; root.checkTimeWarnings(root.secondsLeft); }
     // a charger too slow for this computer (Charger.js): told once each time it is
     // plugged in. Event-driven: UPower's state changes start a one-shot check, no polling.
+    // ---- sleep drain: what a sleep cost the battery ---------------------------------
+    // The level going to sleep, and again at UPower's first fresh reading after
+    // waking (at once it still says the old level; its energy, in Wh, changes on
+    // every reading even when the whole percent does not - no timer for it). A
+    // machine that loses much while asleep has a device keeping it awake.
+    property real _sleepPercent: -1
+    property real _sleepAt: 0
+    property bool _sleepOnBattery: false
+    property var lastSleep: null          // { lost: %, minutes, perHour: %/h, at } - the last sleep on battery
+    function noteSleep() {
+        root._sleepPercent = root.hasBattery ? root.percent : -1;
+        root._sleepAt = Date.now();
+        root._sleepOnBattery = root.hasBattery && !root.charging && root.onBattery;
+    }
+    property bool _awaitingWake: false
+    function noteWake() {
+        root._awaitingWake = root._sleepPercent >= 0;
+    }
+    function settleSleep() {
+        root._awaitingWake = false;
+        if (root._sleepPercent < 0 || !root._sleepOnBattery || !root.hasBattery) { root._sleepPercent = -1; return; }
+        const minutes = Math.round((Date.now() - root._sleepAt) / 60000);
+        const lost = Math.round((root._sleepPercent - root.percent) * 100);
+        root._sleepPercent = -1;
+        if (minutes < 10)
+            return;                         // a short nap says nothing about drain
+        root.lastSleep = { lost: Math.max(0, lost), minutes: minutes,
+                           perHour: Math.round(Math.max(0, lost) / (minutes / 60) * 10) / 10, at: Date.now() };
+    }
+    Connections {
+        target: root.battery
+        enabled: root._awaitingWake
+        function onEnergyChanged() { root.settleSleep(); }
+        function onPercentageChanged() { root.settleSleep(); }
+    }
+    Connections {
+        target: Bridge
+        function onMessage(m) {
+            if (m.type !== "logind") return;
+            if (m.op === "sleep") root.noteSleep();
+            else if (m.op === "wake") root.noteWake();
+        }
+    }
+
     readonly property bool drainingPluggedIn: hasBattery && !onBattery && battery.state === UPowerDeviceState.Discharging
     property real drainSince: 0
     property bool slowToldThisPlug: false

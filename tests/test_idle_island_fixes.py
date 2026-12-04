@@ -39,7 +39,7 @@ def test_dim_fade_respects_reduce_motion():
     assert "Theme.mot(1200)" in fade
     # Behavior.enabled disables the animation so the opacity snaps instead of
     # fading when the accessibility setting is on
-    assert "enabled: !Settings.data.reduceMotion" in fade, fade
+    assert "enabled: !Settings.lessMotion" in fade, fade
 
 
 def test_approval_card_takes_keyboard_focus():

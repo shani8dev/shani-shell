@@ -112,7 +112,7 @@ def test_busy_buttons_show_a_spinner_that_respects_reduce_motion():
     assert "property bool busy" in btn
     assert "Spinner {" in btn and "visible: !root.busy" in btn
     spinner = (COMMON / "Spinner.qml").read_text()
-    assert "RotationAnimator" in spinner and "Settings.data.reduceMotion" in spinner
+    assert "RotationAnimator" in spinner and "Settings.lessMotion" in spinner
     converter = (SHANI / "Modules/Converter/ConverterWindow.qml").read_text()
     assert "busy: win.running >= 0" in converter
 

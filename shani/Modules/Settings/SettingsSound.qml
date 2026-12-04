@@ -299,6 +299,27 @@ ColumnLayout {
     Advanced {
         Layout.fillWidth: true
         hint: Tr.t("Headphone correction (AutoEq), impulse response")
+        // sound that stopped: the services started again (Services/Audio.repair)
+        SectionTitle { Layout.fillWidth: true; text: Tr.t("No sound?") }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.space(2)
+            Button {
+                text: Audio.repairState === "working" ? Tr.t("Fixing…") : Tr.t("Fix sound")
+                enabled: Audio.repairState !== "working"
+                onClicked: Audio.repair()
+            }
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: Audio.repairState === "done" ? Tr.t("Sound started again.")
+                    : Audio.repairState === "failed" ? Tr.t("It could not be started again: restarting the computer usually helps.")
+                    : Tr.t("Starts the sound system again, for when a device went silent or nothing plays.")
+                color: Audio.repairState === "failed" ? Theme.red : Theme.dim
+                font.family: Theme.font
+                font.pixelSize: Theme.type("small")
+            }
+        }
         SectionTitle { Layout.fillWidth: true; text: Tr.t("Headphone correction") }
         Text {
             Layout.fillWidth: true

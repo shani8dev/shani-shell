@@ -235,7 +235,7 @@ PanelWindow {
                     scale: win.level > 0 ? 1 + win.level * 0.35 : 1
                     Behavior on scale { enabled: win.level > 0; NumberAnimation { duration: Theme.mot(60) } }
                     SequentialAnimation on scale {
-                        running: win.working && win.level === 0 && !Settings.data.reduceMotion
+                        running: win.working && win.level === 0 && !Settings.lessMotion
                         loops: Animation.Infinite
                         NumberAnimation { from: 1.0; to: 1.12; duration: Theme.mot(700); easing.type: Easing.InOutSine }
                         NumberAnimation { from: 1.12; to: 1.0; duration: Theme.mot(700); easing.type: Easing.InOutSine }

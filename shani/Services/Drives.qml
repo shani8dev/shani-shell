@@ -116,10 +116,28 @@ Singleton {
                                        size: p.size, mount: p.mountpoint || "", luks: "", locked: false });
                         }
                     }
+                    root.automount(out);
                     root.drives = out;
                 } catch (e) {}
             }
         }
+    }
+    // A drive plugged in while signed in is opened for use, as on other desktops
+    // (Settings > Devices, "Open drives when plugged in"). Only one that arrived
+    // in this session - one already there at sign-in was left as it was - and
+    // never an encrypted one, which asks for its passphrase first.
+    property var _seen: null              // dev -> true; null until the first listing
+    function automount(list) {
+        const seen = {};
+        for (const d of list) seen[d.dev] = true;
+        const first = root._seen === null;
+        const before = root._seen || {};
+        root._seen = seen;
+        if (first || Settings.data.automountDrives === false)
+            return;
+        for (const d of list)
+            if (!before[d.dev] && !d.locked && !d.luks && d.mount === "")
+                root.mount(d);
     }
     Process {
         running: true

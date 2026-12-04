@@ -8,6 +8,7 @@ import Quickshell.Widgets
 import Quickshell.Services.Notifications
 import QtQuick
 import QtQuick.Layouts
+import "../../Common/OtpCode.js" as OtpCode
 import qs.Common
 import qs.Services
 import "../../Common/Gestures.js" as Hold
@@ -55,6 +56,13 @@ Glass {
     // are rendered generically below. Ringing calls use the shell's own card
     // (Modules/Calls/IncomingCall.qml), not a notification.
     readonly property var actions: notification ? notification.actions.filter(a => a.identifier !== "default") : []
+    // a one-time code in the message (a bank's, a sign-in's): one tap copies it,
+    // marked sensitive so the clipboard history does not keep it
+    readonly property string code: notification && !hideContent ? OtpCode.find((notification.summary || "") + "\n" + safeBody(notification.body)) : ""
+    function copyCode() {
+        Quickshell.execDetached(["wl-copy", "--sensitive", "--", root.code]);
+        Notifs.codeCopied = root.code;
+    }
     signal done()
 
     radius: Theme.radiusLarge
@@ -394,7 +402,7 @@ Glass {
         // no row at all for a notification with nothing to do
         ClippingRectangle {
             Layout.fillWidth: true
-            visible: !root.hideContent && (root.actions.length > 0 || root.more)
+            visible: !root.hideContent && (root.actions.length > 0 || root.more || root.code !== "")
             implicitHeight: Theme.px(34)
             radius: Theme.px(12)
             color: "transparent"
@@ -402,7 +410,8 @@ Glass {
                 anchors.fill: parent
                 spacing: 2
                 Repeater {
-                    model: root.actions.map(a => ({ text: a.text, run: () => a.invoke({ notificationId: root.notification ? root.notification.id : null, appName: root.notification ? (root.notification.appName || "") : "" }) }))
+                    model: (root.code !== "" ? [{ text: Tr.t("Copy %1").arg(root.code), name: Tr.t("Copy the code %1").arg(root.code), run: () => root.copyCode() }] : [])
+                        .concat(root.actions.map(a => ({ text: a.text, run: () => a.invoke({ notificationId: root.notification ? root.notification.id : null, appName: root.notification ? (root.notification.appName || "") : "" }) })))
                         .concat(!root.more ? []
                         : (root.critical ? [] : [{ text: Tr.t("Snooze"), run: () => Notifs.snooze(root.notification, Settings.data.snoozeMinutes || 60) }])
                         .concat(root.critical || !root.notification || !root.notification.appName ? []

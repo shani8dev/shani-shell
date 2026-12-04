@@ -98,6 +98,7 @@ Singleton {
         Quickshell.execDetached(["sh", "-c", 'for f in "$@"; do [ -f "$f" ] && exec pw-play "$f"; done',
             "sh", lastSound, dir + "message.oga"]);
     }
+    property string codeCopied: ""        // the last code a card's "Copy" took (the tests read it)
     // when each arrived, by id, for "5 min" on the cards
     property var arrived: ({})
     readonly property bool dnd: Settings.data.doNotDisturb

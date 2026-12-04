@@ -139,6 +139,21 @@ ColumnLayout {
             font.pixelSize: Theme.type("body")
         }
 
+        // ---- the last sleep on battery: what it cost (Services/Power) ----
+        // A laptop asleep should lose a percent or two an hour; much more means
+        // a device or a program kept it from sleeping deeply.
+        Text {
+            readonly property var sl: Power.lastSleep
+            visible: !!sl
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: !sl ? "" : Tr.t("Last sleep: %1 % used in %2").arg(sl.lost).arg(page.clock(sl.minutes * 60))
+                + (sl.perHour > 3 ? "  ·  " + Tr.t("more than it should - something kept it from sleeping deeply") : "")
+            color: sl && sl.perHour > 3 ? Theme.amber : Theme.dim
+            font.family: Theme.font
+            font.pixelSize: Theme.type("small")
+        }
+
         // ---- the charge over time (upowerd's own record) ----
         RowLayout {
             Layout.fillWidth: true

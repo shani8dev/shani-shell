@@ -18,7 +18,9 @@ Singleton {
 
     // blur behind the chrome: the toggle, minus the battery rule — a solid
     // background costs no pixels, and on battery every blurred surface is watts
-    readonly property bool blurWanted: data.blur && !(data.reduceTransparencyOnBattery && PowerState.onBattery) && !data.reduceTransparency && !data.highContrast
+    readonly property bool blurWanted: data.blur && !(data.reduceTransparencyOnBattery && PowerState.onBattery) && !data.reduceTransparency && !data.highContrast && !Rendering.lite
+    // motion off: the person's choice, or a session drawn by the CPU (Common/Rendering)
+    readonly property bool lessMotion: data.reduceMotion || Rendering.lite
     property bool loaded: false
     // Our own write is not news: reloading it could undo a change made since
     // (measured: a quick on-then-off came back on). Not a time window — a late
@@ -246,6 +248,12 @@ Singleton {
             property int suspendAfterBattery: 600
             property bool lockBeforeSuspend: true
             property bool reduceMotion: false
+            // animations, blur and shadows even when no graphics driver draws (Common/Rendering)
+            property bool effectsWithoutGpu: false
+            // a removable drive plugged in while signed in is mounted (Services/Drives)
+            property bool automountDrives: true
+            // an app that crashed is said by name (Services/Crashes)
+            property bool crashNotices: true
             property real animationSpeed: 1.0
             property bool accentFromWallpaper: true       // the accent is the wallpaper's most vivid colour, pushed to a lightness that reads on this palette — on by default: the shipped dusk wall yields an amber that is the brand's own
             // adaptive palette (matugen): a full Material You palette derived

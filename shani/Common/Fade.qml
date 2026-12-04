@@ -18,11 +18,11 @@ Rectangle {
     property bool active: false
 
     // one-shot: pulse once, then settle back to pulseFrom (no-op under reduce motion)
-    function flash() { if (!Settings.data.reduceMotion) once.restart(); }
+    function flash() { if (!Settings.lessMotion) once.restart(); }
 
     SequentialAnimation {
         id: loop
-        running: root.active && !Settings.data.reduceMotion
+        running: root.active && !Settings.lessMotion
         loops: Animation.Infinite
         NumberAnimation { target: root; property: "opacity"; from: root.pulseFrom; to: root.pulseTo; duration: root.duration; easing.type: root.easing }
         NumberAnimation { target: root; property: "opacity"; from: root.pulseTo; to: root.pulseFrom; duration: root.duration; easing.type: root.easing }

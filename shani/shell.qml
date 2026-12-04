@@ -278,7 +278,7 @@ ShellRoot {
     }
 
     // Services that hold no surface still have to be instantiated to run.
-    readonly property var _services: [BootInfo, SshKeys, KernelModules, SecurityInfo, SysServices, Link, Devices, Lines, PhoneTools, AndroidTools, Idle, InputPlumber, Ups, Polkit, NightLight, AutoRotate, Appearance, Firewall, Feeds, Mail, Irc, Tablet, Privacy, Updates, Drives, Disks, Displays, Osk, Ime, Focus, ScreenTime, Shelf, Phone, Dictation, FocusTimer, QuickNotes, Weather, Screenshots, GameMode, Backup, Access, Smart, Cast, BtAgent, InputConfig, SoundFx, Camera, Housekeeping, SystemSounds, ObexReceive, Proxy, BtSend, Gpu, Printing, Thunderbolt, Agenda, Calculator, Modem, DynamicLock, Share, Automations, Reopen, Sessions, LockKeys, Mirror, LauncherEntries, AppFilter, Scratchpads, Launch, WallpaperSync, FileActions, AmbientLight, WindowRules, WindowLook, Terminal, TerminalApp, TextMate, Keyring, WindowPreview, SmartReplies, WorldClock, Characters, Viewer, PdfViewer, Location, WebApps, ScreenSaver, KbdBacklight, Hooks, Plugged, GamepadNav, InputKinds, TabletMode, WhatsNew, VoiceRecorder, Downloads, PdfSigner, DiskUsage, WallpaperStyle, VideoTrimmer, Models, AIProviders, Studio, KundaliProfiles]
+    readonly property var _services: [BootInfo, SshKeys, KernelModules, SecurityInfo, SysServices, Link, Devices, Lines, PhoneTools, AndroidTools, Idle, InputPlumber, Ups, Polkit, NightLight, AutoRotate, Appearance, Firewall, Feeds, Mail, Irc, Tablet, Privacy, Updates, Drives, Disks, Displays, Osk, Ime, Focus, ScreenTime, Shelf, Phone, Dictation, FocusTimer, QuickNotes, Weather, Screenshots, GameMode, Backup, Access, Smart, Cast, BtAgent, InputConfig, SoundFx, Camera, Housekeeping, SystemSounds, ObexReceive, Proxy, BtSend, Gpu, Printing, Thunderbolt, Agenda, Calculator, Modem, DynamicLock, Share, Automations, Reopen, Sessions, LockKeys, Mirror, LauncherEntries, AppFilter, Scratchpads, Launch, WallpaperSync, FileActions, AmbientLight, WindowRules, WindowLook, Terminal, TerminalApp, TextMate, Keyring, WindowPreview, SmartReplies, WorldClock, Characters, Viewer, PdfViewer, Location, WebApps, ScreenSaver, KbdBacklight, Hooks, Plugged, GamepadNav, InputKinds, TabletMode, WhatsNew, VoiceRecorder, Downloads, PdfSigner, DiskUsage, WallpaperStyle, VideoTrimmer, Models, AIProviders, Studio, KundaliProfiles, Crashes]
 
     // The test-only CalDAV hook reads a password from a file: keeping it out of
     // an IPC argument keeps it out of `ps`. Declared at root, not in IpcHandler;
@@ -395,6 +395,7 @@ ShellRoot {
         function volumeMute() { Audio.toggleMute(); }
         function micMute() { Audio.toggleMic(); }
         function brightnessUp() { Brightness.step(0.05); }
+        function audioRepair() { Audio.repair(); }
         function kbdBacklightUp() { KbdBacklight.step(1); }
         function kbdBacklightDown() { KbdBacklight.step(-1); }
         function kbdBacklightToggle() { KbdBacklight.toggle(); }
@@ -1472,7 +1473,7 @@ ShellRoot {
                 cpu: Math.round(SysStats.cpu * 100),
                 rx: Math.round(SysStats.rxRate),
                 balance: Audio.balance,
-                reduceTransparency: Settings.data.reduceTransparency,
+                reduceTransparency: Settings.data.reduceTransparency, audioRepair: Audio.repairState, crashLast: Crashes.last ? Crashes.last.app : "", notifCodeCopied: Notifs.codeCopied, lastSleep: Power.lastSleep ? JSON.stringify(Power.lastSleep) : "", brightnessPct: Math.round(Brightness.value * 100), renderer: Rendering.renderer, renderLite: Rendering.lite, lessMotion: Settings.lessMotion, blurWanted: Settings.blurWanted,
                 sinks: Array.from(Audio.sinks || []).map(s => s.name),
                 streams: Array.from(Audio.players || []).map(p => ({ name: p.name || p.properties?.["application.name"] || "", node: p.id, sink: Audio.streamSink ? (Audio.streamSink(p) ? Audio.streamSink(p).name : "") : "" })),
                 storageSizes: Drives.storage || []

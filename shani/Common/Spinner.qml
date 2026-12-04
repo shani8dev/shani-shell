@@ -33,7 +33,7 @@ Item {
     }
 
     RotationAnimator on rotation {
-        running: spinner.visible && !Settings.data.reduceMotion
+        running: spinner.visible && !Settings.lessMotion
         from: 0
         to: 360
         duration: Theme.mot(900)

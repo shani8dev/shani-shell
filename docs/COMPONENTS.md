@@ -217,5 +217,7 @@ Every file in `shani/Common/` (the docs-list contract in
 - **Log.qml** — the log surface's row.
 - **Matugen.qml** — wallpaper-derived dynamic theming.
 - **PowerState.qml** — power/battery state badge.
+- **OtpCode.js** — the one-time code in a message (4-8 digits beside a word that says it is a code), for the notification card's Copy button.
+- **Rendering.qml** — whether this session draws on the CPU (bridge/render.py); `lite` turns motion, blur and shadows down until "Effects without a graphics driver" is on.
 - **ScreenKeyboard.qml** — the on-screen keyboard.
 - **WorldMap.qml** — the world map (pairs with `WorkspaceMap.js`).

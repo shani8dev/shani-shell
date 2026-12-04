@@ -53,7 +53,7 @@ def test_fade_is_300ms_and_zero_with_reduce_motion():
 def test_theme_walks_darkT_with_a_behavior_and_blends_tokens():
     t = THEME.read_text()
     assert "property real darkT: Settings.data.darkMode ? 1 : 0" in t
-    assert "Behavior on darkT" in t and "fadeMs(Settings.data.reduceMotion)" in t
+    assert "Behavior on darkT" in t and "fadeMs(Settings.lessMotion)" in t
     for token in ("bg", "text", "glass", "card", "surface1"):
         assert re.search(r"readonly property color %s:.*\bmix\(" % token, t), token
 

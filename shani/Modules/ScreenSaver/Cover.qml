@@ -47,7 +47,7 @@ Variants {
                 fillMode: Image.PreserveAspectCrop
                 opacity: 0.45
                 SequentialAnimation on scale {
-                    running: cover.visible && !cover.photos && !PowerState.onBattery && !Settings.data.reduceMotion
+                    running: cover.visible && !cover.photos && !PowerState.onBattery && !Settings.lessMotion
                     loops: Animation.Infinite
                     NumberAnimation { from: 1; to: 1.08; duration: Theme.mot(90000); easing.type: Easing.InOutSine }
                     NumberAnimation { from: 1.08; to: 1; duration: Theme.mot(90000); easing.type: Easing.InOutSine }
@@ -115,7 +115,7 @@ Variants {
         property real dx: 0
         property real dy: 0
         function drift() {
-            if (Settings.data.reduceMotion) { dx = 0; dy = 0; return; }
+            if (Settings.lessMotion) { dx = 0; dy = 0; return; }
             dx = (Math.random() - 0.5) * width / 3;
             dy = (Math.random() - 0.5) * height / 3;
         }

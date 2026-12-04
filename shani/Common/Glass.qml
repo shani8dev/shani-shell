@@ -31,7 +31,7 @@ Rectangle {
     // the shadow renders the card into a texture and blurs it: only while it is
     // shown and has a shadow - a hidden menu or panel kept those buffers (in the
     // shell's own memory where rendering is in software)
-    layer.enabled: lifted && visible && elevation !== "none"
+    layer.enabled: lifted && visible && elevation !== "none" && !Rendering.lite
     layer.effect: MultiEffect {
         enabled: elevation !== "none"
         shadowEnabled: true

@@ -27,8 +27,8 @@ def test_fade_component_contract():
 
 def test_fade_flash_settles_and_honours_reduce_motion():
     # one-shot flash is a no-op under reduce motion; the loop never runs there
-    assert "if (!Settings.data.reduceMotion) once.restart();" in FADE
-    assert "running: root.active && !Settings.data.reduceMotion" in FADE
+    assert "if (!Settings.lessMotion) once.restart();" in FADE
+    assert "running: root.active && !Settings.lessMotion" in FADE
     assert "loops: Animation.Infinite" in FADE
 
 

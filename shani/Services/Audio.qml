@@ -179,6 +179,32 @@ Singleton {
         return p["application.name"] || p["media.name"] || n.name;
     }
 
+    // ---- "Fix sound": the sound services started again --------------------------
+    // For sound that stopped (a headset gone silent, no output at all): restart
+    // WirePlumber and PipeWire. One that does not stop in 25 s is ended and
+    // started again. Nothing here needs root; the person's own services only.
+    property string repairState: ""       // "" | "working" | "done" | "failed"
+    function repair() {
+        if (repairState === "working")
+            return;
+        repairState = "working";
+        repairProc.running = true;
+    }
+    Process {
+        id: repairProc
+        command: ["sh", "-c", 's="wireplumber.service pipewire.service pipewire-pulse.service"
+            timeout 25 systemctl --user restart $s && exit 0
+            systemctl --user kill --kill-whom=all --signal=KILL $s 2>/dev/null
+            systemctl --user reset-failed $s 2>/dev/null
+            timeout 25 systemctl --user start pipewire.service pipewire-pulse.service wireplumber.service']
+        onExited: code => {
+            root.repairState = code === 0 ? "done" : "failed";
+            Quickshell.execDetached(["notify-send", "-a", Tr.t("Sound"), "-i", "audio-speakers",
+                code === 0 ? Tr.t("Sound started again") : Tr.t("Sound could not be started again"),
+                code === 0 ? "" : Tr.t("Restarting the computer usually brings it back.")]);
+        }
+    }
+
     // Binding a node's audio properties requires tracking it.
     PwObjectTracker {
         objects: [root.sink, root.source, root.micNode].filter(x => x).concat(root.players, root.videoSources)

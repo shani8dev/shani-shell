@@ -27,7 +27,7 @@ Singleton {
     // 0 ms, so that setting still means no movement. The animation runs only
     // while it moves (event-driven): at rest nothing redraws, so the
     // idle-frames budget is untouched.
-    readonly property int fadeDuration: Math.round(Fade.fadeMs(Settings.data.reduceMotion) / Math.max(0.1, Settings.data.animationSpeed || 1.0))
+    readonly property int fadeDuration: Math.round(Fade.fadeMs(Settings.lessMotion) / Math.max(0.1, Settings.data.animationSpeed || 1.0))
     property real darkT: Settings.data.darkMode ? 1 : 0
     Behavior on darkT { NumberAnimation { duration: root.fadeDuration; easing.type: Easing.InOutQuad } }
     // how many in-between values the last fade drew (the tests read it: polling
@@ -253,14 +253,14 @@ Singleton {
     readonly property int gap: 12
     readonly property int barHeight: 40
     // 0 with reduce motion: every Behavior keyed on it jumps instead of moving
-    readonly property int anim: Settings.data.reduceMotion ? 0 : 160
+    readonly property int anim: Settings.lessMotion ? 0 : 160
     // Motion (Material 3's "emphasized"): a panel arrives over a longer time
     // on a strongly decelerating curve and leaves quickly - the polish of a
     // drawer, not a pop. All 0 with reduce motion.
-    readonly property int animEnter: Settings.data.reduceMotion ? 0 : 420
-    readonly property int animExit: Settings.data.reduceMotion ? 0 : 200
+    readonly property int animEnter: Settings.lessMotion ? 0 : 420
+    readonly property int animExit: Settings.lessMotion ? 0 : 200
     // Ad-hoc durations use this so every animation honours reduce motion.
-    function mot(ms) { return Settings.data.reduceMotion ? 0 : ms; }
+    function mot(ms) { return Settings.lessMotion ? 0 : ms; }
     readonly property var emphasized: [0.05, 0.7, 0.1, 1.0, 1.0, 1.0]           // decelerate: arriving
     readonly property var emphasizedExit: [0.3, 0.0, 0.8, 0.15, 1.0, 1.0]       // accelerate: leaving
 

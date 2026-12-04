@@ -452,7 +452,7 @@ PanelWindow {
                         autoPaddingEnabled: true
                     }
                     SequentialAnimation {
-                        running: idleOrb.visible && !Settings.data.reduceMotion
+                        running: idleOrb.visible && !Settings.lessMotion
                         loops: Animation.Infinite
                         NumberAnimation { target: idleOrb; property: "opacity"; from: 0.55; to: 0.95; duration: Theme.mot(2200); easing.type: Easing.InOutSine }
                         NumberAnimation { target: idleOrb; property: "opacity"; from: 0.95; to: 0.55; duration: Theme.mot(2200); easing.type: Easing.InOutSine }
@@ -920,7 +920,7 @@ PanelWindow {
 
     // pulsing halo while Chronoa is working
     SequentialAnimation {
-        running: (panel.state === "listening" || panel.state === "thinking" || panel.state === "speaking") && !Settings.data.reduceMotion
+        running: (panel.state === "listening" || panel.state === "thinking" || panel.state === "speaking") && !Settings.lessMotion
         loops: Animation.Infinite
         NumberAnimation { target: halo; property: "opacity"; from: 0.0; to: 0.9; duration: Theme.mot(520) }
         NumberAnimation { target: halo; property: "opacity"; from: 0.9; to: 0.0; duration: Theme.mot(520) }

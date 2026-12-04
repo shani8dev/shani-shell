@@ -141,6 +141,28 @@ fc=$(files_opened); b1=$(q "['filesBurst']"); ipc closeAll; sleep 0.8; fw=$(file
 ms2=${b2#*/}
 [ "${ms2:-99999}" -le "${FILES_BURST_MS_BUDGET:-150}" ] && result perf-files-requests PASS "first open $b1, again $b2 (requests/ms)" \
     || result perf-files-requests FAIL "first open $b1, again $b2 (requests/ms; budget ${FILES_BURST_MS_BUDGET:-150} ms)"
+# first open of the panels people reach for: each is compiled the first time it
+# opens (shell.qml's loaders name their file only then), so a slow one shows here
+# (measured 2026-12-05 on this box, software drawing: 110-321 ms; budget about twice)
+first_open() {   # first_open <state key> <ipc function> [arg]
+    ipc closeAll; sleep 0.4; t0=$(date +%s%N)
+    if [ $# -ge 3 ]; then ipc "$2" "$3"; else ipc "$2"; fi
+    i=0; until [ "$(q "['$1']")" = True ] || [ $i -ge 200 ]; do sleep 0.025; i=$((i+1)); done
+    echo $(( ($(date +%s%N) - t0) / 1000000 ))
+}
+slowest=0; opens=""
+for spec in "settingsOpen settings" "notes notesOpen" "textEditor textEditorOpen -" "photosShown photosOpen" \
+            "calendarShown calendarOpen" "helpShown helpOpen" "paintShown paintOpen -" "calculatorShown calculatorOpen -"; do
+    read -r pk pf pa <<EOF_SPEC
+$spec
+EOF_SPEC
+    if [ "${pa:-}" = - ]; then ms=$(first_open "$pk" "$pf" ""); else ms=$(first_open "$pk" "$pf"); fi
+    opens="$opens $pk=$ms"
+    [ "$ms" -gt "$slowest" ] && slowest=$ms
+done
+ipc closeAll
+[ "$slowest" -le "${PANEL_FIRST_OPEN_MS_BUDGET:-600}" ] && result perf-panel-first-open PASS "slowest ${slowest} ms:$opens" \
+    || result perf-panel-first-open FAIL "slowest ${slowest} ms (budget ${PANEL_FIRST_OPEN_MS_BUDGET:-600}):$opens"
 # leaks: open and close the big surfaces again and again; after the first round
 # (caches filling) memory must settle, not climb
 cycle() { ipc launcher ""; sleep 0.6; ipc closeAll; ipc toggleControlCenter; sleep 0.6; ipc closeAll; ipc layoutSwitcher; sleep 0.6; ipc closeAll; niri msg action toggle-overview; sleep 0.6; niri msg action toggle-overview; sleep 0.4; }

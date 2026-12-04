@@ -965,6 +965,8 @@ ColumnLayout {
                 SwitchRow { Layout.fillWidth: true; text: Tr.t("Always show scrollbars"); hint: Tr.t("off: they appear while scrolling"); checked: page.d.showScrollbars; defaultValue: true; onToggled: on => { page.d.showScrollbars = on; Settings.touch("showScrollbars"); } onReset: page.d.showScrollbars = true }
                 SwitchRow { Layout.fillWidth: true; text: Tr.t("Blur"); checked: page.d.blur; defaultValue: true; onToggled: on => { page.d.blur = on; Settings.touch("blur"); } onReset: page.d.blur = true }
                 SwitchRow { Layout.fillWidth: true; text: Tr.t("Reduce motion"); hint: Tr.t("no slides, fades or zoom"); checked: page.d.reduceMotion; defaultValue: false; onToggled: on => { page.d.reduceMotion = on; Settings.touch("reduceMotion"); } onReset: page.d.reduceMotion = false }
+                // no graphics driver draws this session (Common/Rendering): the effects were turned down
+                SwitchRow { Layout.fillWidth: true; visible: Rendering.software; text: Tr.t("Effects without a graphics driver"); hint: Tr.t("this computer draws on its processor (%1): animations, blur and shadows are off to keep it quick").arg(Rendering.renderer); checked: page.d.effectsWithoutGpu; defaultValue: false; onToggled: on => { page.d.effectsWithoutGpu = on; Settings.touch("effectsWithoutGpu"); } onReset: page.d.effectsWithoutGpu = false }
                 SwitchRow { Layout.fillWidth: true; text: Tr.t("Adaptive brightness"); hint: Tr.t("ambient sensor if present, else time of day"); checked: page.d.adaptiveBrightness; onToggled: on => page.d.adaptiveBrightness = on; visible: Brightness.available }
                 ActionStrip {
                     Layout.fillWidth: true
@@ -1326,6 +1328,7 @@ ColumnLayout {
                         }
                     }
                 }
+                SwitchRow { Layout.fillWidth: true; text: Tr.t("Tell me when an app crashes"); hint: Tr.t("its name, once - not a crash report"); checked: page.d.crashNotices; defaultValue: true; onToggled: on => { page.d.crashNotices = on; Settings.touch("crashNotices"); } onReset: page.d.crashNotices = true }
                 SwitchRow { Layout.fillWidth: true; text: Tr.t("Sound"); hint: Tr.t("a chime for each notification that pops up"); checked: page.d.notifSound; onToggled: on => page.d.notifSound = on }
                 SwitchRow { Layout.fillWidth: true; text: Tr.t("Greet devices when they are plugged in"); hint: Tr.t("a monitor, a drawing tablet, a controller, a security key or a scanner: what it is and what to do next"); checked: page.d.plugGreetings; onToggled: on => page.d.plugGreetings = on }
                 Picks {

@@ -269,6 +269,20 @@ ColumnLayout {
 
     SettingsSection {
         spacing: Theme.px(8)
+        title: Tr.t("Removable drives")
+        SwitchRow {
+            Layout.fillWidth: true
+            text: Tr.t("Open drives when plugged in")
+            hint: Tr.t("a USB stick or card is ready to use; an encrypted one still asks for its passphrase")
+            checked: Settings.data.automountDrives !== false
+            defaultValue: true
+            onToggled: on => { Settings.data.automountDrives = on; Settings.touch("automountDrives"); }
+            onReset: Settings.data.automountDrives = true
+        }
+    }
+
+    SettingsSection {
+        spacing: Theme.px(8)
         visible: page.fstrimLoaded
         title: Tr.t("SSD maintenance")
         SwitchRow {

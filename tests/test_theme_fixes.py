@@ -52,6 +52,6 @@ def test_fade_duration_uses_animation_speed_and_reduce_motion():
     """The 300 ms theme fade is scaled by animationSpeed, 0 with reduce motion."""
     t = THEME.read_text(encoding="utf-8")
     assert "readonly property int fadeDuration:" in t
-    assert "Fade.fadeMs(Settings.data.reduceMotion)" in t
+    assert "Fade.fadeMs(Settings.lessMotion)" in t
     assert "Settings.data.animationSpeed" in t
     assert "Behavior on darkT { NumberAnimation { duration: root.fadeDuration;" in t
