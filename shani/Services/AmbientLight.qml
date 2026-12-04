@@ -38,18 +38,22 @@ Singleton {
         }
     }
 
-    // read in-process: a `cat` every 5 s was a new process for one number
-    FileView { id: luxFile; path: root.sensorPath; printErrors: false; blockLoading: true }
-    function takeLux(text) {
-        const val = parseFloat(String(text).trim());
-        if (isNaN(val))
-            return;
-        root.lux = val;
-        // Exponential smoothing (alpha 0.2): raw readings jitter by a
-        // few percent between reads, and an unsmoothed stream hunting
-        // around a threshold steps the backlight every read.
-        root.smoothLux = root.smoothLux < 0 ? val : root.smoothLux * 0.8 + val * 0.2;
-        root.apply();
+    Process {
+        id: luxReader
+        command: ["cat", root.sensorPath]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const val = parseFloat(text.trim());
+                if (isNaN(val))
+                    return;
+                root.lux = val;
+                // Exponential smoothing (alpha 0.2): raw readings jitter by a
+                // few percent between reads, and an unsmoothed stream hunting
+                // around a threshold steps the backlight every read.
+                root.smoothLux = root.smoothLux < 0 ? val : root.smoothLux * 0.8 + val * 0.2;
+                root.apply();
+            }
+        }
     }
     Timer {
         interval: 5000
@@ -63,8 +67,7 @@ Singleton {
     function readLux() {
         if (!root.sensorPath || !root.available)
             return;
-        luxFile.reload();
-        root.takeLux(luxFile.text());
+        luxReader.running = true;
     }
 
     // lux -> backlight. ~20 lx is a dim room, ~100 desk lamp, ~300 office,

@@ -825,7 +825,7 @@ waitfor "not d['capsLock']" 3 && result caps-lock-off-seen PASS || result caps-l
 # (SHANI_LUX_FILE=300 at 300 lx → (300-15)/385 → 74 %) without stepping hardware
 settings '{"adaptiveBrightness":true}'
 waitfor "d['ambientSensor'] and d['ambientEnabled'] and d['ambientTarget'] == 74" 6 \
-    && result ambient-follows-sensor PASS || result ambient-follows-sensor FAIL "$(q "['ambientSensor','ambientEnabled','ambientTarget','ambientLux']")"
+    && result ambient-follows-sensor PASS || result ambient-follows-sensor FAIL "$(q "['ambientSensor'], d['ambientEnabled'], d['ambientTarget'], d['ambientLux']")"
 shot 26c-ambient-osd 0.1
 echo 60 > "$SHANI_LUX_FILE"     # dim room: the floor is 0.12, so the level must sink to ~12
 waitfor "d['ambientTarget'] <= 17" 90 \
@@ -2054,7 +2054,9 @@ waitfor "'2 snapshots on this disk · latest today' in d['backupSummary'] and 'e
 shot 72-settings-backup 0.4
 ipc closeAll
 ipc launcher "earlier versions"
-waitfor "d['topResult'] == 'Earlier versions of my files'" 4
+# and the launcher has the keyboard: a Return sent the moment the answer
+# showed could arrive before niri gave the new surface the keyboard
+waitfor "d['topResult'] == 'Earlier versions of my files' and d['textFocus']" 4; sleep 0.3
 wtype -k Return
 # the shell's own Backup window opens; no GTK app is started
 waitfor "d['backupShown'] and d['backupTab'] == 'home'" 5 \

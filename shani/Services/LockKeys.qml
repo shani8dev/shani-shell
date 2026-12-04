@@ -5,7 +5,6 @@ pragma Singleton
 // a file read (no process) twice a second - only when such an LED exists.
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import QtQuick
 
 Singleton {
@@ -45,18 +44,10 @@ Singleton {
         root[key] = v > 0;
         return true;
     }
-    // the lights change by a key press: after 5 s with no input they cannot
-    // have, so the look rests until the next key (it read twice a second all
-    // session on every PC with Caps/Num lights)
-    IdleMonitor {
-        id: typing
-        timeout: 5
-        respectInhibitors: false
-    }
     Timer {
         interval: 500
         repeat: true
-        running: (root.capsPath !== "" || root.numPath !== "") && !typing.isIdle
+        running: root.capsPath !== "" || root.numPath !== ""
         onTriggered: {
             const capsOk = root.readLed(capsFile, root.capsPath, "caps");
             const numOk = root.readLed(numFile, root.numPath, "num");
