@@ -96,6 +96,7 @@ ScreenCorners	desktop-rest	the rounded screen corners are drawn in every shot
 ServicesWindow	app-services services-app	
 SettingsWindow	71-settings-categories 72-settings-backup 72-settings-input 73-settings-apps 74-settings-date-language 75-settings-about 76-settings-layouts 77-settings-account 78-settings-look 79-settings-sound 86-settings-displays 88-settings-shortcuts 89-settings-privacy settings-about settings-access settings-account settings-apps settings-automations settings-backup settings-battery settings-chronoa settings-date-language settings-displays settings-input settings-journal settings-main settings-modules settings-network settings-notifications settings-personal settings-personal-colours settings-power settings-power-keys settings-printers settings-privacy settings-screen-time settings-search settings-search-empty settings-search-empty-folders settings-search-proxy settings-security settings-sharing settings-sharing-nearby settings-background settings-sound settings-storage settings-terminal settings-time settings-users settings-windows	settings and phone background
 ShareSheet	70-share-sheet share-sheet	
+TvPicker	tv-picker tv-picker-none
 Sidebar	25-sidebar 45-sidebar-shelf 55-sidebar-tiles-mic cc-access cc-audio cc-bluetooth cc-display cc-focus cc-main cc-phone cc-power cc-record cc-timer cc-vpn cc-wifi	
 SoftwareWindow	app-software app-software-page	
 StartHints	26i-start-hints	

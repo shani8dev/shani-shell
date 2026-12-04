@@ -63,7 +63,7 @@ Singleton {
     function iconFor(s) {
         const n = String(s || "").trim().toLowerCase().replace(/_/g, "-").replace(/-symbolic$/, "");
         return ["phone", "bluetooth-active", "network-wireless", "network-workgroup",
-                "mail-send", "edit-copy", "document-open", "package-x-generic"].indexOf(n) >= 0
+                "mail-send", "edit-copy", "document-open", "package-x-generic", "video-display"].indexOf(n) >= 0
             ? n : "text-x-generic";
     }
     function targetStateText(state) {
@@ -113,6 +113,11 @@ Singleton {
                   FilePicker.open({ mode: "folder", title: Tr.t("A folder to share on this Wi-Fi"),
                                     onPicked: paths => { if (paths.length) { Files.serveFolder(paths[0], false); Files.show(paths[0]); } } });
               } },
+            // a video, a song or a picture: played by a TV on this network
+            ...(root.files.length === 1 && TvCast.canPlay(root.files[0]) ? [{
+                icon: root.iconFor("video-display"), label: Tr.t("Play on a TV"),
+                run: () => { const f = root.files[0]; root.close(); TvCast.pick(f); }
+            }] : []),
             // ---- mail and clipboard -----------------------------------------
             { icon: root.iconFor("mail-send"), label: Tr.t("Email"),
               run: () => root.run(Quickshell.execDetached, ["xdg-email", "--attach"].concat(root.files)) },

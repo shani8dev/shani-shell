@@ -967,6 +967,7 @@ AppWindow {
                         onClicked: win.phoneMore = !win.phoneMore
                         Accessible.name: Tr.t("More playback controls")
                     }
+                    IconButton { visible: !win.phonePlayer || win.phoneMore; icon: "video-display"; tip: Tr.t("Play on a TV"); enabled: PlayQueue.current !== "" && !PlayQueue.isStream && TvCast.canPlay(PlayQueue.current); onClicked: { PlayQueue.pauseRequested(); TvCast.pick(PlayQueue.current); } }
                     IconButton { visible: !win.phonePlayer || win.phoneMore; icon: "folder-open"; tip: Tr.t("Show in Files"); enabled: PlayQueue.current !== "" && !PlayQueue.isStream; onClicked: win.reveal() }
                     Text {
                         leftPadding: Theme.px(8)

@@ -7,11 +7,13 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.Notifications
 import Quickshell.Bluetooth
 import Quickshell.Networking
+import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import qs.Common
 import qs.Services
 import qs.Modules.Notifications
+import "../../Common/BtNames.js" as BtNames
 
 ColumnLayout {
     required property var sidebar
@@ -204,33 +206,143 @@ ColumnLayout {
             checked: btPanel.discoverWanted
             onToggled: on => setDiscoverable(on)
         }
+        // The rows' order, kept in a ListModel changed in place (insert, remove,
+        // move). A model recomputed as a fresh array recreated every row on any
+        // change - a device connecting, or one being renamed or blocked in its
+        // menu - so the list collapsed for a frame and the sidebar's scroll
+        // jumped back to the top. Repeater keeps rows across these edits.
+        ListModel { id: btModel }
+        readonly property string btOrderKey: Bluetooth.devices.values
+            .map(d => d.address + (d.connected ? "c" : "") + (d.paired ? "p" : "")).join(",")
+        function refreshBtOrder() {
+            const a = Bluetooth.devices.values.slice()
+                .sort((x, y) => (y.connected - x.connected) || (y.paired - x.paired)).map(d => d.address);
+            for (let i = btModel.count - 1; i >= 0; i--)
+                if (a.indexOf(btModel.get(i).address) < 0)
+                    btModel.remove(i);
+            for (let i = 0; i < a.length; i++) {
+                let j = -1;
+                for (let k = i; k < btModel.count; k++)
+                    if (btModel.get(k).address === a[i]) { j = k; break; }
+                if (j < 0)
+                    btModel.insert(i, { address: a[i] });
+                else if (j !== i)
+                    btModel.move(j, i, 1);
+            }
+        }
+        onBtOrderKeyChanged: refreshBtOrder()
+        Component.onCompleted: refreshBtOrder()
         Repeater {
-            model: Bluetooth.devices.values.slice().sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired))
-            ListRow {
-                id: btRow
-                required property var modelData
+            model: btModel
+            ColumnLayout {
+                id: btItem
+                required property string address
+                readonly property string modelData: address   // the device's address
+                // ({}) for the moment a device is gone but its row not yet: no null reads
+                readonly property var device: Bluetooth.devices.values.find(d => d.address === modelData) || ({})
+                visible: device.address !== undefined
+                readonly property bool menuOpen: Ui.btMenuFor === modelData
                 Layout.fillWidth: true
-                icon: modelData.icon || "bluetooth-active"
-                title: modelData.name || modelData.address
-                subtitle: modelData.connected ? "Connected" : modelData.pairing ? "Pairing…" : modelData.paired ? "Paired" : "Available"
-                trailing: modelData.batteryAvailable ? Math.round(modelData.battery * 100) + "%" : ""
-                selected: modelData.connected
-                onClicked: {
-                    if (modelData.connected)
-                        modelData.disconnect();
-                    else if (modelData.paired)
-                        modelData.connect();
-                    else {
-                        modelData.trusted = true;
-                        modelData.pair();
+                spacing: 2
+                ListRow {
+                    id: btRow
+                    readonly property var modelData: btItem.device
+                    Layout.fillWidth: true
+                    icon: modelData.icon || "bluetooth-active"
+                    title: modelData.name || modelData.address
+                    subtitle: modelData.blocked ? Tr.t("Blocked") : modelData.connected ? "Connected" : modelData.pairing ? "Pairing…" : modelData.paired ? "Paired" : "Available"
+                    trailing: modelData.batteryAvailable ? Math.round(modelData.battery * 100) + "%" : ""
+                    selected: modelData.connected
+                    onClicked: {
+                        if (modelData.blocked)              // a blocked device cannot connect: show why
+                            Ui.btMenuFor = btItem.menuOpen ? "" : modelData.address;
+                        else if (modelData.connected)
+                            modelData.disconnect();
+                        else if (modelData.paired)
+                            modelData.connect();
+                        else {
+                            modelData.trusted = true;
+                            modelData.pair();
+                        }
+                    }
+                    IconButton {
+                        visible: btRow.modelData.paired || btRow.modelData.blocked
+                        icon: btItem.menuOpen ? "go-up" : "view-more"
+                        size: Theme.px(24)
+                        Accessible.name: Tr.t("Options for %1").arg(btRow.modelData.name || btRow.modelData.address)
+                        onClicked: Ui.btMenuFor = btItem.menuOpen ? "" : btRow.modelData.address
+                    }
+                    IconButton {
+                        visible: btRow.modelData.paired
+                        icon: "edit-delete"
+                        size: Theme.px(24)
+                        Accessible.name: "Forget " + (btRow.modelData.name || btRow.modelData.address)
+                        onClicked: btRow.modelData.forget()
                     }
                 }
-                IconButton {
-                    visible: btRow.modelData.paired
-                    icon: "edit-delete"
-                    size: Theme.px(24)
-                    Accessible.name: "Forget " + (btRow.modelData.name || btRow.modelData.address)
-                    onClicked: btRow.modelData.forget()
+                // the device menu: rename, trust, block, wake, and what it is
+                ColumnLayout {
+                    id: btMenu
+                    visible: btItem.menuOpen
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.px(12)
+                    spacing: 2
+                    property var services: []
+                    onVisibleChanged: if (visible) uuids.running = true
+                    Process {
+                        id: uuids
+                        command: ["busctl", "--system", "--json=short", "get-property", "org.bluez",
+                            btItem.device.dbusPath, "org.bluez.Device1", "UUIDs"]
+                        stdout: StdioCollector {
+                            onStreamFinished: {
+                                try { btMenu.services = BtNames.services(JSON.parse(text).data || []); }
+                                catch (e) { btMenu.services = []; }
+                            }
+                        }
+                    }
+                    TextField {
+                        Layout.fillWidth: true
+                        label: Tr.t("Name")
+                        placeholder: btItem.device.deviceName || btItem.device
+                        text: btItem.device.name
+                        onAccepted: if (text.trim() !== "") btItem.device.name = text.trim()
+                    }
+                    SwitchRow {
+                        Layout.fillWidth: true
+                        text: Tr.t("Trusted")
+                        hint: btItem.device.trusted ? Tr.t("connects without asking") : Tr.t("asks before it connects")
+                        checked: btItem.device.trusted
+                        onToggled: on => btItem.device.trusted = on
+                    }
+                    SwitchRow {
+                        Layout.fillWidth: true
+                        text: Tr.t("Blocked")
+                        hint: btItem.device.blocked ? Tr.t("it cannot connect until you unblock it")
+                                                       : Tr.t("stop it connecting, without forgetting it")
+                        checked: btItem.device.blocked
+                        onToggled: on => btItem.device.blocked = on
+                    }
+                    SwitchRow {
+                        Layout.fillWidth: true
+                        visible: /^input/.test(btItem.device.icon || "")
+                        text: Tr.t("Can wake this computer")
+                        hint: Tr.t("a key press or click wakes it from sleep")
+                        checked: btItem.device.wakeAllowed
+                        onToggled: on => btItem.device.wakeAllowed = on
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        color: Theme.dim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.type("small")
+                        text: [btItem.device.address,
+                               btItem.device.deviceName && btItem.device.deviceName !== btItem.device.name
+                                   ? Tr.t("calls itself %1").arg(btItem.device.deviceName) : "",
+                               btItem.device.bonded ? Tr.t("bonded") : btItem.device.paired ? Tr.t("paired") : "",
+                               btMenu.services.length ? btMenu.services.join(", ") : ""]
+                              .filter(x => x !== "").join(" · ")
+                    }
                 }
             }
         }

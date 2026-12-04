@@ -38,27 +38,49 @@ PanelWindow {
             y: 18
             width: parent.width - 36
             spacing: Theme.px(10)
+            // three wrong PINs block the SIM: then it wants the PUK (from the
+            // SIM's card or the operator) and a new PIN
+            readonly property bool puk: win.mode === "pin" && Modem.modem !== null && Modem.modem.locked === "sim-puk"
             RowLayout {
                 spacing: Theme.px(10)
                 Icon { name: win.mode === "pin" ? "network-cellular-offline" : "mail-send"; size: Theme.px(22); color: Theme.accent }
                 Text {
                     Layout.fillWidth: true
-                    text: win.mode === "pin" ? "Unlock the SIM card" : "New text message"
+                    text: col.puk ? Tr.t("The SIM is blocked") : win.mode === "pin" ? "Unlock the SIM card" : "New text message"
                     color: Theme.text
                     font.family: Theme.font
                     font.pixelSize: Theme.type("heading")
                     font.weight: Font.DemiBold
                 }
             }
+            Text {
+                Layout.fillWidth: true
+                visible: col.puk
+                text: Tr.t("Three wrong PINs blocked it. Type the PUK printed on the SIM's card (or ask the operator), then a new PIN.")
+                color: Theme.dim
+                wrapMode: Text.Wrap
+                font.family: Theme.font
+                font.pixelSize: Theme.type("small")
+            }
+            TextField {
+                id: puk
+                Layout.fillWidth: true
+                visible: col.puk
+                placeholder: Tr.t("PUK (8 digits)")
+                secret: true
+                mode: "digits"
+                onVisibleChanged: if (visible) { text = ""; input.forceActiveFocus(); }
+                onAccepted: pin.input.forceActiveFocus()
+            }
             TextField {
                 id: pin
                 Layout.fillWidth: true
                 visible: win.mode === "pin"
-                placeholder: Tr.t("PIN")
+                placeholder: col.puk ? Tr.t("New PIN") : Tr.t("PIN")
                 secret: true
                 mode: "digits"   // numeric OSK keypad; a PIN has no letters to predict
-                onVisibleChanged: if (visible) { text = ""; input.forceActiveFocus(); }
-                onAccepted: { if (text.trim() === "") return; Modem.unlock(text); text = ""; }
+                onVisibleChanged: if (visible) { text = ""; if (!col.puk) input.forceActiveFocus(); }
+                onAccepted: send.clicked()
             }
             TextField {
                 id: to
@@ -102,10 +124,16 @@ PanelWindow {
                     id: send
                     kind: "primary"
                     text: win.mode === "pin" ? "Unlock" : "Send"
-                    enabled: win.mode === "pin" ? pin.text.trim() !== ""
+                    enabled: col.puk ? (puk.text.trim() !== "" && pin.text.trim() !== "")
+                           : win.mode === "pin" ? pin.text.trim() !== ""
                                                 : (Modem.canText && to.text.trim() !== "" && body.text.trim() !== "")
                     onClicked: {
-                        if (win.mode === "pin") {
+                        if (col.puk) {
+                            if (puk.text.trim() === "" || pin.text.trim() === "") return;
+                            Modem.unlockPuk(puk.text.trim(), pin.text.trim());
+                            puk.text = "";
+                            pin.text = "";
+                        } else if (win.mode === "pin") {
                             if (pin.text.trim() === "") return;
                             Modem.unlock(pin.text);
                             pin.text = "";

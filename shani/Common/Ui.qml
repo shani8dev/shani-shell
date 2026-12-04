@@ -307,6 +307,7 @@ Singleton {
     signal windowMenuAppRequested(int index)          // open one of the app's menus (IPC, the tests)
     signal switcherRequested(bool back) // Alt+Tab / Alt+Shift+Tab
     property string expanded: ""        // control-center section: wifi | bluetooth | audio | vpn | power
+    property string btMenuFor: ""       // the Bluetooth device whose menu is open (its address)
     property var screen: Quickshell.screens[0]
     property string topResult: ""
     property int launcherFiles: 0

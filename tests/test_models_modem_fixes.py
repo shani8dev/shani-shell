@@ -66,14 +66,21 @@ def test_connect_dialog_is_dismissible_and_forgets_the_key():
 
 
 def test_pin_field_hardening():
-    """Fix 4: numeric OSK for the PIN and no empty-PIN unlock attempt."""
+    """Fix 4: numeric OSK for the PIN and no empty-PIN unlock attempt.
+
+    Enter in the field goes through the Unlock button's handler (so the PIN and
+    the PUK path share one guard): it refuses an empty PIN, and a PUK-blocked
+    SIM refuses an empty PUK or new PIN."""
     t = MODEM_DIALOG.read_text()
     pin = t[t.index("id: pin") : t.index("id: to")]
     assert 'mode: "digits"' in pin
-    assert 'onAccepted: { if (text.trim() === "") return; Modem.unlock(text);' in pin
+    assert "onAccepted: send.clicked()" in pin
     send = t[t.index("id: send") :]
-    assert 'enabled: win.mode === "pin" ? pin.text.trim() !== ""' in send
+    assert 'win.mode === "pin" ? pin.text.trim() !== ""' in send
     assert 'if (pin.text.trim() === "") return;' in send
+    assert 'if (puk.text.trim() === "" || pin.text.trim() === "") return;' in send
+    puk = t[t.index("id: puk") : t.index("id: pin")]
+    assert 'mode: "digits"' in puk and "secret: true" in puk
 
 
 def test_text_send_is_gated_on_modem_state():

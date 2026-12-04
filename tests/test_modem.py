@@ -44,6 +44,15 @@ XML = """
   </interface>
   <interface name="org.freedesktop.ModemManager1.Sim">
     <method name="SendPin"><arg type="s" direction="in"/></method>
+    <method name="SendPuk"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+  </interface>
+  <interface name="org.freedesktop.ModemManager1.Modem">
+    <method name="SetCurrentModes"><arg type="(uu)" direction="in"/></method>
+  </interface>
+  <interface name="org.freedesktop.ModemManager1.Modem.Modem3gpp.Ussd">
+    <method name="Initiate"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
+    <method name="Respond"><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
+    <method name="Cancel"/>
   </interface>
   <interface name="org.freedesktop.ModemManager1.Sms">
     <method name="Send"/>
@@ -67,11 +76,19 @@ class FakeMM:
             self.objects[MODEM] = {
                 MM + ".Modem": {"State": GLib.Variant("i", 2), "UnlockRequired": GLib.Variant("u", 2),
                                 "Sim": GLib.Variant("o", SIM), "SignalQuality": GLib.Variant("(ub)", (63, True)),
-                                "OwnNumbers": GLib.Variant("as", ["+919800000000"])},
+                                "OwnNumbers": GLib.Variant("as", ["+919800000000"]),
+                                # LTE + 5GNR: 5G NSA, which a phone shows as 5G
+                                "AccessTechnologies": GLib.Variant("u", (1 << 14) | (1 << 15)),
+                                "SupportedModes": GLib.Variant("a(uu)", [(2 | 4 | 8 | 16, 16), (2 | 4 | 8, 8), (8, 0)]),
+                                "CurrentModes": GLib.Variant("(uu)", (2 | 4 | 8 | 16, 16))},
                 MM + ".Modem.Modem3gpp": {"OperatorName": GLib.Variant("s", "Jio")},
+                MM + ".Modem.Modem3gpp.Ussd": {"State": GLib.Variant("u", 1),
+                                               "NetworkNotification": GLib.Variant("s", ""),
+                                               "NetworkRequest": GLib.Variant("s", "")},
                 MM + ".Modem.Messaging": {}, MM + ".Modem.Voice": {}}
             self.objects[SIM] = {MM + ".Sim": {}}
-            for name in ("org.freedesktop.DBus.Properties", MM + ".Modem.Messaging", MM + ".Modem.Voice"):
+            for name in ("org.freedesktop.DBus.Properties", MM + ".Modem.Messaging", MM + ".Modem.Voice",
+                         MM + ".Modem", MM + ".Modem.Modem3gpp.Ussd"):
                 self.conn.register_object(MODEM, self.iface[name], self._call, None, None)
             self.conn.register_object(SIM, self.iface[MM + ".Sim"], self._call, None, None)
         self.conn.register_object("/org/freedesktop/ModemManager1", self.iface["org.freedesktop.DBus.ObjectManager"], self._call, None, None)
@@ -104,6 +121,29 @@ class FakeMM:
                 return
             inv.return_value(None)
             self.change(MODEM, MM + ".Modem", UnlockRequired=GLib.Variant("u", 1), State=GLib.Variant("i", 8))
+        elif method == "SendPuk":
+            puk, pin = params.unpack()
+            if puk != "12345678":
+                inv.return_dbus_error(MM + ".Error.MobileEquipment.IncorrectPassword", "Incorrect password")
+                return
+            self.new_pin = pin
+            inv.return_value(None)
+            self.change(MODEM, MM + ".Modem", UnlockRequired=GLib.Variant("u", 1), State=GLib.Variant("i", 8))
+        elif method == "SetCurrentModes":
+            allowed, preferred = params.unpack()[0]
+            inv.return_value(None)
+            self.change(MODEM, MM + ".Modem", CurrentModes=GLib.Variant("(uu)", (allowed, preferred)),
+                        AccessTechnologies=GLib.Variant("u", 1 << 14 if not allowed & 16 else (1 << 14) | (1 << 15)))
+        elif method == "Initiate":
+            self.ussd = params.unpack()[0]
+            self.objects[MODEM][MM + ".Modem.Modem3gpp.Ussd"]["State"] = GLib.Variant("u", 3)
+            inv.return_value(GLib.Variant("(s)", ("Balance Rs 42.50. 1 Recharge 2 Offers",)))
+        elif method == "Respond":
+            self.objects[MODEM][MM + ".Modem.Modem3gpp.Ussd"]["State"] = GLib.Variant("u", 1)
+            inv.return_value(GLib.Variant("(s)", ("Offers: 2GB/day for Rs 299",)))
+        elif method == "Cancel":
+            self.objects[MODEM][MM + ".Modem.Modem3gpp.Ussd"]["State"] = GLib.Variant("u", 1)
+            inv.return_value(None)
         elif method == "Create":
             d = params.unpack()[0]
             p = self.add("Sms", {"Number": GLib.Variant("s", d["number"]), "Text": GLib.Variant("s", d["text"]),
@@ -210,6 +250,49 @@ def test_no_modem(bus):
     child, lines, _ = start(bus)
     try:
         assert pump(lambda: {"modem": None} in lines)
+    finally:
+        child.stdin.close()
+        child.wait(5)
+
+
+def test_generation_network_type_puk_and_ussd(bus):
+    fake = FakeMM(bus)
+    # the SIM is PUK-blocked (three wrong PINs)
+    fake.objects[MODEM][MM + ".Modem"]["UnlockRequired"] = GLib.Variant("u", 4)
+    child, lines, say = start(bus)
+    try:
+        modems = lambda: [m["modem"] for m in lines if m.get("modem")]
+        assert pump(lambda: modems()), lines
+        m = modems()[0]
+        # 5G NSA reports LTE and 5GNR together: shown as 5G
+        assert (m["tech"], m["generation"]) == ("5G", "5G")
+        assert [x["label"] for x in m["modes"]] == ["5G, 4G, 3G, 2G - prefers 5G", "4G, 3G, 2G - prefers 4G", "4G only"]
+        assert m["mode"]["label"] == "5G, 4G, 3G, 2G - prefers 5G"
+        assert m["locked"] == "sim-puk" and m["ussd"]
+
+        # PUK: the wrong one is refused, the right one unlocks with a new PIN
+        say({"puk": {"puk": "00000000", "pin": "4321"}})
+        assert pump(lambda: any("error" in x for x in lines))
+        say({"puk": {"puk": "12345678", "pin": "4321"}})
+        assert pump(lambda: modems()[-1]["locked"] == "")
+        assert fake.new_pin == "4321"
+
+        # network type: 4G only - and the generation follows
+        say({"modes": {"allowed": 8, "preferred": 0}})
+        assert pump(lambda: modems()[-1]["mode"]["label"] == "4G only" and modems()[-1]["tech"] == "4G")
+
+        # USSD: a balance code, a menu answer, then cancel
+        say({"ussd": "*123#"})
+        assert pump(lambda: {"ussd": {"state": "user-response", "text": "Balance Rs 42.50. 1 Recharge 2 Offers"}} in lines)
+        assert fake.ussd == "*123#"
+        say({"ussd_reply": "2"})
+        assert pump(lambda: {"ussd": {"state": "idle", "text": "Offers: 2GB/day for Rs 299"}} in lines)
+        say({"ussd_cancel": True})
+        assert pump(lambda: {"ussd": {"state": "idle", "text": ""}} in lines)
+
+        # a message the network pushes on its own
+        fake.change(MODEM, MM + ".Modem.Modem3gpp.Ussd", NetworkNotification=GLib.Variant("s", "Data pack ends today"))
+        assert pump(lambda: any(x.get("ussd", {}).get("text") == "Data pack ends today" for x in lines))
     finally:
         child.stdin.close()
         child.wait(5)

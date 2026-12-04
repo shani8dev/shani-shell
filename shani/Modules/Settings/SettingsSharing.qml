@@ -19,6 +19,9 @@ ColumnLayout {
     property bool active: false
     readonly property string user: Quickshell.env("USER") || ""
     property bool smbOn: false
+    property bool rygelHave: false          // rygel is installed: the library can be shared with TVs
+    property bool rygelOn: false
+    readonly property string firewallCmd: Quickshell.env("SHANI_FIREWALL_CMD") || "firewall-cmd"
     property bool sshOn: false
     readonly property var adminCmd: (Quickshell.env("SHANI_ADMIN_TOOL") || "pkexec /usr/lib/shani-shell/shani-admin.py").split(" ")
     property bool sshPassword: true
@@ -99,10 +102,13 @@ ColumnLayout {
                 echo "sun=$u"; systemctl --user is-active -q "$u" && echo sunon=yes
                 getcap "$(command -v sunshine)" 2>/dev/null | grep -q cap_sys_admin && echo suncap=yes; break; done
             f=/etc/ssh/sshd_config.d/50-shani-shell.conf; [ -r "$f" ] && grep -iE \'^(PasswordAuthentication|PubkeyAuthentication|PermitRootLogin) \' "$f" | sed \'s/^/sshd_/\' || true
+            command -v rygel >/dev/null && echo rygel=yes; systemctl --user is-active -q rygel && echo rygelon=yes
             command -v net >/dev/null && net usershare info 2>/dev/null']
         stdout: StdioCollector {
             onStreamFinished: {
                 page.smbOn = /^smb=on$/m.test(text);
+                page.rygelHave = /^rygel=yes$/m.test(text);
+                page.rygelOn = /^rygelon=yes$/m.test(text);
                 page.sshOn = /^ssh=on$/m.test(text);
                 page.sunUnit = (/^sun=(.*)$/m.exec(text) || [])[1] || "";
                 page.sunOn = /^sunon=yes$/m.test(text);
@@ -904,6 +910,61 @@ ColumnLayout {
             spacing: Theme.px(8)
             Button { text: Tr.t("Cast…"); enabled: !Cast.active; onClicked: { Ui.closeAll(); Cast.open(); } }
             Button { visible: Cast.active; text: Tr.t("Stop casting"); onClicked: Cast.stop() }
+        }
+    }
+
+    SettingsSection {
+        Layout.fillWidth: true
+        title: Tr.t("TVs and phones")
+        // receiving: this computer as a TV for phones (Services/TvReceive)
+        SwitchRow {
+            Layout.fillWidth: true
+            text: Tr.t("Let phones play on this computer")
+            hint: TvReceive.on ? Tr.t("On as “%1” until you turn it off or sign out — a phone's cast or “play to” button lists it, and you say yes to each new phone").arg(TvReceive.name)
+                               : Tr.t("Off — phones cannot find this computer")
+            checked: TvReceive.on
+            onToggled: on => TvReceive.setOn(on)
+        }
+        InfoBanner {
+            Layout.fillWidth: true
+            visible: TvReceive.note !== ""
+            tone: "error"
+            text: TvReceive.note
+        }
+        RowLayout {
+            visible: TvReceive.pending !== null
+            Layout.fillWidth: true
+            spacing: Theme.px(8)
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: TvReceive.pending ? Tr.t("%1 wants to play “%2”").arg(TvReceive.pending.from).arg(TvReceive.pending.title || TvReceive.pending.uri.split("/").pop()) : ""
+                color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.type("body")
+            }
+            Button { text: Tr.t("Play"); onClicked: TvReceive.allow(true) }
+            Button { text: Tr.t("Not now"); onClicked: TvReceive.allow(false) }
+        }
+        // the library, browsed from the TV (rygel, as GNOME's media sharing uses)
+        SwitchRow {
+            visible: page.rygelHave
+            Layout.fillWidth: true
+            text: Tr.t("Share my videos, music and pictures with TVs")
+            hint: page.rygelOn ? Tr.t("On — TVs and game consoles on this network can browse and play your Videos, Music and Pictures folders")
+                               : Tr.t("Off — your folders are not shared")
+            checked: page.rygelOn
+            onToggled: on => page.run(["sh", "-c", on
+                ? 'f="${XDG_CONFIG_HOME:-$HOME/.config}/rygel.conf"; [ -e "$f" ] || printf "[general]\nupnp-enabled=true\nport=53321\n\n[MediaExport]\nenabled=true\nuris=@VIDEOS@;@MUSIC@;@PICTURES@\n\n[Playbin]\nenabled=false\n" > "$f"
+                   if "$1" --state >/dev/null 2>&1; then "$1" --add-port=53321/tcp --add-port=1900/udp && "$1" --permanent --add-port=53321/tcp --add-port=1900/udp; fi
+                   systemctl --user enable --now rygel.service'
+                : 'systemctl --user disable --now rygel.service
+                   if "$1" --state >/dev/null 2>&1; then "$1" --remove-port=53321/tcp; "$1" --permanent --remove-port=53321/tcp; fi; true', "sh", page.firewallCmd],
+                on ? Tr.t("Your media is shared with TVs") : Tr.t("Your media is no longer shared"))
+        }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: Tr.t("To send a video, a song or a picture to a TV, use “Play on a TV” in the Media Player or in a file's Share menu.")
+            color: Theme.dim; font.family: Theme.font; font.pixelSize: Theme.type("small")
         }
     }
 

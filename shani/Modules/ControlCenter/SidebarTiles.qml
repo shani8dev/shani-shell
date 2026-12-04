@@ -149,7 +149,7 @@ ColumnLayout {
             icon: "network-cellular-signal-good"
             title: Tr.t("Mobile data")
             subtitle: !Net.wwanOn ? "Off" : Modem.modem && Modem.modem.locked ? "SIM locked"
-                : (Modem.modem && Modem.modem.operator ? Modem.modem.operator + " · " + Modem.modem.signal + "%" : Net.modemState === "connected" ? "Connected" : "On")
+                : (Modem.modem && Modem.modem.operator ? Modem.summary : Net.modemState === "connected" ? "Connected" : "On")
             on: Net.wwanOn
             onToggled: Modem.modem && Modem.modem.locked ? Ui.modemDialog = "pin" : Net.setMobile(!Net.wwanOn)
         }

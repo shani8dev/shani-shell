@@ -58,6 +58,24 @@ Singleton {
             }
         }
     }
+    // This computer's Bluetooth name (what other devices see). Quickshell's
+    // adapter name is read-only, so the BlueZ Alias is written over D-Bus.
+    property string adapterNameError: ""
+    function setAdapterName(name) {
+        const n = String(name || "").trim();
+        if (n === "" || !Bluetooth.defaultAdapter)
+            return;
+        adapterNameError = "";
+        alias.command = ["busctl", "--system", "set-property", "org.bluez",
+            Bluetooth.defaultAdapter.dbusPath, "org.bluez.Adapter1", "Alias", "s", n];
+        alias.running = true;
+    }
+    Process {
+        id: alias
+        stderr: StdioCollector { id: aliasErr }
+        onExited: code => root.adapterNameError = code === 0 ? "" : (aliasErr.text.trim() || "could not rename")
+    }
+
     // a code to type on a keyboard goes once the keyboard has paired
     Timer { running: root.show !== null; interval: 60000; onTriggered: root.show = null }
 

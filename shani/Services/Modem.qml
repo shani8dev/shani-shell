@@ -12,7 +12,7 @@ import "../Common/ToolPath.js" as ToolPath
 Singleton {
     id: root
     readonly property string tool: ToolPath.of(Quickshell.env("SHANI_MODEM_TOOL"), "modem.py")
-    property var modem: null              // { path, state, locked, operator, signal, number, voice, messaging }
+    property var modem: null              // { path, state, locked, operator, signal, number, voice, messaging, tech, generation, modes, mode, ussd }
     property var call: null               // the call in progress: { path, number, state, incoming }
     property int callSeconds: 0
     readonly property string callTime: Math.floor(callSeconds / 60) + ":" + String(callSeconds % 60).padStart(2, "0")
@@ -21,11 +21,22 @@ Singleton {
     property bool speaker: false
     property string error: ""
     property var lastSms: null
+    // "Jio · 5G · 63%" - the operator, the network generation, the signal
+    readonly property string summary: modem ? [modem.operator || "", modem.tech || "",
+        modem.signal !== undefined ? modem.signal + "%" : ""].filter(x => x !== "").join(" · ") : ""
     readonly property bool canCall: modem !== null && modem.voice && modem.locked === ""
     readonly property bool canText: modem !== null && modem.messaging && modem.locked === ""
 
     function send(msg) { bridge.write(JSON.stringify(msg) + "\n"); }
     function unlock(pin) { error = ""; send({ pin: pin }); }
+    function unlockPuk(puk, newPin) { error = ""; send({ puk: { puk: puk, pin: newPin } }); }
+    // the network types the modem offers (modem.modes) - one of them, by value
+    function setModes(m) { error = ""; if (m) send({ modes: { allowed: m.allowed, preferred: m.preferred } }); }
+    // USSD: a code like *123# (balance, offers); a menu answer; give up
+    property var ussd: null               // { state: idle|active|user-response, text }
+    function ussdSend(code) { error = ""; ussd = { state: "active", text: "" }; send({ ussd: code }); }
+    function ussdReply(text) { error = ""; send({ ussd_reply: text }); }
+    function ussdCancel() { send({ ussd_cancel: true }); }
     function text(to, body) { error = ""; send({ sms: { to: to, text: body } }); }
     function dial(number) { error = ""; send({ call: number }); }
     function answer() { if (call) answerCall(call.path); }
@@ -55,6 +66,8 @@ Singleton {
                     root.modem = m.modem;
                     if (m.modem && m.modem.locked && !wasLocked)
                         Ui.modemDialog = "pin";
+                } else if (m.ussd) {
+                    root.ussd = m.ussd;
                 } else if (m.sms) {
                     root.lastSms = m.sms;
                     // the shell's own card asks for a reply, prefilled with this number
@@ -90,8 +103,11 @@ Singleton {
                 } else if (m.callctl) {
                     if (m.callctl.action === "mute") root.muted = m.callctl.on;
                     else if (m.callctl.action === "speaker") root.speaker = m.callctl.on;
-                } else if (m.error)
+                } else if (m.error) {
                     root.error = m.error;
+                    if (root.ussd && root.ussd.state === "active")
+                        root.ussd = null;              // the code got no answer: stop waiting for one
+                }
             }
         }
     }

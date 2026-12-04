@@ -31,6 +31,8 @@ ipc() { qs $QS_ARGS ipc call "$QS_TARGET" "$@" >/dev/null 2>&1; }
 ipc_line() { eval "qs $QS_ARGS ipc call $QS_TARGET $*" >/dev/null 2>&1 || true; LAST_IPC="$*"; }
 st() { timeout 5 qs $QS_ARGS ipc call "$QS_TARGET" state 2>/dev/null; }
 q() { st | python3 -c "import json,sys; d=json.load(sys.stdin); print(d$1)"; }
+# qq EXPR: any expression over the state d (q takes a suffix: q "['key']")
+qq() { st | python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 
 # seconds, polled four times a second; its own counter, so a caller's loop
 # variable survives (the suite's parts had to avoid `i` for this reason)

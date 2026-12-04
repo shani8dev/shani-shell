@@ -40,6 +40,51 @@ I_VOICE = MM + ".Modem.Voice"
 I_SIM = MM + ".Sim"
 I_SMS = MM + ".Sms"
 I_CALL = MM + ".Call"
+I_USSD = MM + ".Modem.Modem3gpp.Ussd"
+
+# MMModemAccessTechnology bits -> (what a phone's status bar shows, generation),
+# best first: a modem on 5G NSA reports LTE and 5GNR together, and shows 5G
+ACCESS = [
+    (1 << 15, "5G", "5G"),       # 5GNR
+    (1 << 14, "4G", "4G"),       # LTE
+    (1 << 16, "4G", "4G"),       # LTE CAT-M
+    (1 << 17, "4G", "4G"),       # LTE NB-IoT
+    (1 << 9, "H+", "3G"),        # HSPA+
+    (1 << 8, "H", "3G"),         # HSPA
+    (1 << 7, "H", "3G"),         # HSUPA
+    (1 << 6, "H", "3G"),         # HSDPA
+    (1 << 5, "3G", "3G"),        # UMTS
+    (1 << 13, "3G", "3G"),       # EVDO B
+    (1 << 12, "3G", "3G"),       # EVDO A
+    (1 << 11, "3G", "3G"),       # EVDO 0
+    (1 << 10, "2G", "2G"),       # 1xRTT
+    (1 << 4, "E", "2G"),         # EDGE
+    (1 << 3, "G", "2G"),         # GPRS
+    (1 << 2, "2G", "2G"),        # GSM compact
+    (1 << 1, "2G", "2G"),        # GSM
+]
+
+# MMModemMode bits, newest first
+MODE_BITS = [(16, "5G"), (8, "4G"), (4, "3G"), (2, "2G")]
+
+
+def access_tech(bits: int) -> tuple[str, str]:
+    """('4G', '4G'), ('H+', '3G'), ('E', '2G') - or ('', '') when not on a network."""
+    for bit, label, generation in ACCESS:
+        if bits & bit:
+            return label, generation
+    return "", ""
+
+
+def mode_label(allowed: int, preferred: int) -> str:
+    """'4G only', '4G, 3G, 2G', '5G, 4G, 3G - prefers 5G'."""
+    gens = [g for bit, g in MODE_BITS if allowed & bit]
+    if not gens:
+        return "Calls and texts only" if allowed & 1 else "Any"
+    if len(gens) == 1:
+        return f"{gens[0]} only"
+    pref = next((g for bit, g in MODE_BITS if preferred & bit), "")
+    return ", ".join(gens) + (f" - prefers {pref}" if pref else "")
 
 # MMModemState, MMModemLock, MMCallState, MMSmsState, MMSmsPduType
 STATES = {
@@ -149,9 +194,31 @@ class Modem:
                     "number": numbers[0] if numbers else "",
                     "voice": I_VOICE in self.ifaces,
                     "messaging": I_MSG in self.ifaces,
+                    # the network generation, as a phone's status bar shows it
+                    "tech": access_tech(int(m.get("AccessTechnologies", 0) or 0))[0],
+                    "generation": access_tech(int(m.get("AccessTechnologies", 0) or 0))[1],
+                    # the network types the modem offers, and the one in use
+                    "modes": [{"allowed": int(a), "preferred": int(pf), "label": mode_label(int(a), int(pf))}
+                              for a, pf in (m.get("SupportedModes") or [])],
+                    "mode": (lambda c: {"allowed": int(c[0]), "preferred": int(c[1]),
+                                        "label": mode_label(int(c[0]), int(c[1]))} if c else None)(m.get("CurrentModes")),
+                    "ussd": I_USSD in self.ifaces,
                 }
             }
         )
+        u = self.ifaces.get(I_USSD)
+        if u is not None:
+            # 1 idle, 2 active, 3 waiting for the user's reply
+            state = {1: "idle", 2: "active", 3: "user-response"}.get(int(u.get("State", 0) or 0), "")
+            told = (state, u.get("NetworkRequest", ""), u.get("NetworkNotification", ""))
+            if told != getattr(self, "_ussd_told", None) and (told[1] or told[2]):
+                self._ussd_told = told
+                emit({"ussd": {"state": state, "text": told[1] or told[2]}})
+
+    def _ussd_state(self) -> str:
+        u = self.props(self.path, I_USSD)
+        self.ifaces[I_USSD] = u or self.ifaces.get(I_USSD, {})
+        return {1: "idle", 2: "active", 3: "user-response"}.get(int(u.get("State", 0) or 0), "idle")
 
     def list_calls(self) -> list[str]:
         if I_VOICE not in self.ifaces:
@@ -221,7 +288,30 @@ class Modem:
     # ---- what the shell asks ----------------------------------------------------------
     def handle(self, msg: dict) -> None:
         try:
-            if "pin" in msg:
+            if "puk" in msg:
+                # a SIM blocked after three wrong PINs: its PUK, and the new PIN
+                k = msg["puk"]
+                self.call(self.sim, I_SIM, "SendPuk",
+                          GLib.Variant("(ss)", (str(k["puk"]), str(k["pin"]))))
+                self.scan()
+            elif "modes" in msg:
+                md = msg["modes"]
+                self.call(self.path, I_MODEM, "SetCurrentModes",
+                          GLib.Variant("((uu))", ((int(md["allowed"]), int(md["preferred"])),)))
+            elif "ussd" in msg:
+                # a code like *123# (balance): the network's answer comes back
+                reply = self.call(self.path, I_USSD, "Initiate",
+                                  GLib.Variant("(s)", (str(msg["ussd"]),)), "(s)").unpack()[0]
+                self._ussd_told = None
+                emit({"ussd": {"state": self._ussd_state(), "text": reply}})
+            elif "ussd_reply" in msg:
+                reply = self.call(self.path, I_USSD, "Respond",
+                                  GLib.Variant("(s)", (str(msg["ussd_reply"]),)), "(s)").unpack()[0]
+                emit({"ussd": {"state": self._ussd_state(), "text": reply}})
+            elif "ussd_cancel" in msg:
+                self.call(self.path, I_USSD, "Cancel")
+                emit({"ussd": {"state": "idle", "text": ""}})
+            elif "pin" in msg:
                 self.call(
                     self.sim, I_SIM, "SendPin", GLib.Variant("(s)", (str(msg["pin"]),))
                 )

@@ -22,6 +22,20 @@ import "../../Common/Gestures.js" as G
 
 PanelWindow {
     id: win
+    // after the opening focus (Ui.focusFirst keeps the first control in view,
+    // which scrolled straight back to the top) and the details' own layout
+    Timer { id: detailsScroll; interval: 200; onTriggered: win.showDetails() }
+    function showDetails() {
+        if (Ui.expanded === "" || !details.visible)
+            return;
+        const top = details.y - Theme.px(8);
+        flick.contentY = Math.max(flick.originY, Math.min(top, flick.originY + flick.contentHeight - flick.height));
+        // and the keyboard with it: focus left on the first control at the top
+        // pulled the panel back up the moment anything in the list relaid out
+        // (a rename, a device connecting), since the focused control is kept in view
+        if (!win.narrow)
+            Ui.focusFirst(details);
+    }
     screen: Ui.screen
     Accessible.role: Accessible.Pane
     Accessible.name: Tr.t("Control centre")
@@ -103,12 +117,18 @@ PanelWindow {
         // header off the top; always open at the top of the panel
         Connections {
             target: Ui
+            // A tile's details (Bluetooth devices, Wi-Fi networks, ...) are laid
+            // out below the whole tile grid - off-screen on most displays, so
+            // expanding one looked like nothing happened. Bring them into view.
+            function onExpandedChanged() { if (Ui.expanded !== "") detailsScroll.restart(); }
             function onControlCenterChanged() {
                 if (Ui.controlCenter) {
                     exitDelay.stop();
                     if (win.narrow) slide.forceActiveFocus();
                     else Ui.focusFirst(slide);
+                    // to the top - or to the details, when a section is open
                     Qt.callLater(() => { if (Ui.controlCenter) flick.contentY = flick.originY; });
+                    if (Ui.expanded !== "") detailsScroll.restart();
                 } else {
                     if (Theme.animExit > 0) exitDelay.restart();
                     win.confirm = "";      // stale two-click power confirm must not survive a close
@@ -172,7 +192,7 @@ PanelWindow {
                 SidebarTiles { objectName: "region:tiles"; Layout.fillWidth: true; sidebar: win }
 
                 // ---- detail lists -------------------------------------------
-                SidebarDetails { objectName: "region:details"; Layout.fillWidth: true; sidebar: win; visible: Ui.expanded !== "" }
+                SidebarDetails { id: details; objectName: "region:details"; Layout.fillWidth: true; sidebar: win; visible: Ui.expanded !== "" }
 
                 // ---- quick notes ---------------------------------------------------
                 SidebarNotes { objectName: "region:notes"; Layout.fillWidth: true }

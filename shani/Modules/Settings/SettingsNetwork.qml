@@ -419,7 +419,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         visible: Net.hasModem
-        text: Modem.modem ? (Modem.modem.operator || "Operator") + " · " + (Modem.modem.signal || 0) + "%" + (Modem.modem.state ? " · " + Modem.modem.state : "")
+        text: Modem.modem ? (Modem.summary || Tr.t("Operator")) + (Modem.modem.state ? " · " + Modem.modem.state : "")
             : Tr.t("No modem found")
         color: Theme.dim
         font.family: Theme.font
@@ -440,6 +440,60 @@ ColumnLayout {
         color: Theme.faint
         font.family: Theme.font
         font.pixelSize: Theme.type("caption")
+    }
+    // which networks the modem may use: 5G/4G/3G/2G, and which it prefers
+    // (ModemManager's SupportedModes / SetCurrentModes)
+    Picks {
+        Layout.fillWidth: true
+        visible: Net.hasModem && Modem.modem !== null && (Modem.modem.modes || []).length > 1
+        label: Tr.t("Network type")
+        options: Modem.modem ? (Modem.modem.modes || []).map(m => ({ label: m.label, value: m.allowed + ":" + m.preferred })) : []
+        current: Modem.modem && Modem.modem.mode ? Modem.modem.mode.allowed + ":" + Modem.modem.mode.preferred : ""
+        onPicked: v => Modem.setModes((Modem.modem.modes || []).find(m => m.allowed + ":" + m.preferred === v))
+    }
+    // USSD codes - balance (*123#), offers, the SIM's own number - and the
+    // operator's menus they open, answered with a number
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: Net.hasModem && Modem.modem !== null && Modem.modem.ussd === true && Modem.modem.locked === ""
+        spacing: Theme.px(6)
+        TextField {
+            id: ussdCode
+            Layout.fillWidth: true
+            label: Tr.t("USSD code")
+            placeholder: Modem.ussd && Modem.ussd.state === "user-response" ? Tr.t("Your answer (a number from the menu)")
+                                                                           : Tr.t("A code such as *123# (balance)")
+            onAccepted: {
+                const t = text.trim();
+                if (t === "") return;
+                if (Modem.ussd && Modem.ussd.state === "user-response") Modem.ussdReply(t);
+                else Modem.ussdSend(t);
+                text = "";
+            }
+        }
+        Text {
+            Layout.fillWidth: true
+            visible: Modem.ussd !== null && (Modem.ussd.text !== "" || Modem.ussd.state === "active")
+            text: Modem.ussd ? (Modem.ussd.text || Tr.t("Asking the network…")) : ""
+            color: Theme.text
+            wrapMode: Text.Wrap
+            font.family: Theme.font
+            font.pixelSize: Theme.type("body")
+        }
+        Text {
+            Layout.fillWidth: true
+            visible: Modem.error !== ""
+            text: Modem.error
+            color: Theme.danger
+            wrapMode: Text.Wrap
+            font.family: Theme.font
+            font.pixelSize: Theme.type("small")
+        }
+        Button {
+            visible: Modem.ussd !== null && Modem.ussd.state === "user-response"
+            text: Tr.t("End this menu")
+            onClicked: Modem.ussdCancel()
+        }
     }
 
     // ---- VPN -------------------------------------------------------------------
@@ -500,6 +554,17 @@ ColumnLayout {
     SettingsSection {
         visible: Bluetooth.defaultAdapter !== null
         title: Tr.t("Bluetooth")
+    // what other devices see this computer as (BtAgent.setAdapterName)
+    TextField {
+        id: btName
+        Layout.fillWidth: true
+        visible: Bluetooth.defaultAdapter !== null
+        label: Tr.t("Bluetooth name")
+        placeholder: Tr.t("Bluetooth name")
+        text: Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.name : ""
+        error: BtAgent.adapterNameError
+        onAccepted: BtAgent.setAdapterName(text)
+    }
     SwitchRow {
         Layout.fillWidth: true
         visible: Bluetooth.defaultAdapter !== null

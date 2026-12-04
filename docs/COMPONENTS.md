@@ -157,6 +157,9 @@ and a `Theme.touchTarget` hit area (pinned by
 - **Tools.js** — the nine shell tool apps: `list` of `{ label, icon, flag, op,
   words }`. LauncherActions, WindowMenu, Dock, SidebarTiles, SettingsIndex and
   QuickPanel all derive from it. Add a tool here only.
+- **BtNames.js** — `services(uuids)`: what a Bluetooth device can do ("Audio (A2DP)",
+  "Hands-free", "Keyboard / mouse (HID)"), from the service UUIDs BlueZ lists; the
+  sidebar's device menu shows them. Pure, tested in node (tests/test_bt_device_menu.py).
 - **ToolPath.js** — `DEFAULT_DIR` (`/usr/lib/shani-shell`) + `of(name, envKey,
   fallback)`: the one place a bridge path and its env override are resolved.
   Every service that spawns a bridge tool calls `ToolPath.of(...)`.

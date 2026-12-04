@@ -11,6 +11,7 @@
 // `qs -c shani ipc call shani <fn>` drives all of it (niri keybinds use it);
 // `state` answers with the live state as JSON, for tests and scripts.
 import Quickshell
+import Quickshell.Bluetooth
 import Quickshell.Io
 import Quickshell.Services.Mpris
 import QtQuick
@@ -216,6 +217,7 @@ ShellRoot {
     LazyLoader { active: Ui.cloudSync; source: "Modules/Cloud/CloudPanel.qml" }
     ModemDialog {}
     LazyLoader { active: Share.file !== ""; source: "Modules/Share/ShareSheet.qml" }
+    LazyLoader { active: TvCast.file !== ""; source: "Modules/TvCast/TvPicker.qml" }
     LockScreen { id: lockScreen }
     ChronoaSurface { id: chronoa }
     // the screen being worked on: the control centre opens there
@@ -865,6 +867,16 @@ ShellRoot {
         function captions() { Captions.toggle(); }
         function transcribe() { Captions.transcribe(); }
         function btAnswer(ok: bool, value: string) { BtAgent.answer(ok, value); }
+        // the sidebar's Bluetooth device menu: open it on one device, and make
+        // the same writes its switches and name field make
+        function btMenu(address: string) { Ui.btMenuFor = address; Ui.expanded = "bluetooth"; Ui.controlCenter = true; }
+        function btDeviceSet(address: string, key: string, value: string) {
+            const d = Bluetooth.devices.values.find(x => x.address === address);
+            if (!d) return;
+            if (key === "name") d.name = value;
+            else if (key === "trusted" || key === "blocked" || key === "wakeAllowed") d[key] = value === "true";
+        }
+        function btRename(name: string) { BtAgent.setAdapterName(name); }
         // set one screen's setting: key = mode | scale | transform | x | y | vrr | off
         function display(name: string, key: string, value: string) {
             const v = key === "scale" || key === "x" || key === "y" ? parseFloat(value) : key === "vrr" || key === "off" ? value === "true" : value;
@@ -895,7 +907,24 @@ ShellRoot {
         function calendarShow(name: string, on: string) { Agenda.setShown(name, on !== "false"); }
         function dynamicLockAway() { DynamicLock.away(); }
         function share(path: string) { Ui.closeAll(); Share.open(path); }
+        // Play on a TV (Services/TvCast) and receiving from phones (Services/TvReceive)
+        function tvPick(path: string) { Ui.closeAll(); TvCast.pick(path); }
+        function tvScan() { TvCast.scan(); }
+        function tvPlayOn(name: string) { const r = TvCast.renderers.find(x => x.name === name || x.id === name); if (r) TvCast.playOn(r.id); }
+        function tvControl(action: string, value: string) {
+            if (action === "pause") TvCast.pause(); else if (action === "resume") TvCast.resume();
+            else if (action === "stop") TvCast.stop(); else if (action === "seek") TvCast.seek(Number(value));
+            else if (action === "volume") TvCast.setVolume(Number(value));
+        }
+        function tvReceive(on: string) { TvReceive.setOn(on !== "false"); }
+        function tvReceiveAllow(yes: string) { TvReceive.allow(yes !== "false"); }
         function textMessage(to: string) { Ui.closeAll(); Ui.smsTo = to; Ui.modemDialog = "sms"; }
+        // the modem's network type, PUK and USSD, as Settings and the SIM card ask them
+        function modemPuk(puk: string, pin: string) { Modem.unlockPuk(puk, pin); }
+        function modemModes(allowed: int, preferred: int) { Modem.setModes({ allowed: allowed, preferred: preferred }); }
+        function ussd(code: string) { Modem.ussdSend(code); }
+        function ussdReply(text: string) { Modem.ussdReply(text); }
+        function ussdCancel() { Modem.ussdCancel(); }
         // the phone: callsOpen (the pad and the history) and messagesOpen
         // (the texts) are the apps now, so these are spellings of them.
         function phoneOpen(number: string) { callsOpen(number); }
@@ -1200,6 +1229,9 @@ ShellRoot {
                 modem: Modem.modem ? Modem.modem.state + "/" + (Modem.modem.locked || "unlocked") + "/" + Modem.modem.operator : "",
                 modemCall: Modem.call ? Modem.call.state + ":" + Modem.call.number : "",
                 modemDialog: Ui.modemDialog, phoneNumber: Ui.phoneNumber,
+                tvPicker: TvCast.file, tvRenderers: TvCast.renderers.map(r => r.name), tvScanning: TvCast.scanning, tvError: TvCast.error, tvNow: TvCast.now, tvReceiveOn: TvReceive.on, tvReceiveName: TvReceive.name, tvReceivePending: TvReceive.pending ? TvReceive.pending.from : "", tvReceiveUri: TvReceive.uri, tvReceiveNote: TvReceive.note, playerCurrent: PlayQueue.current,
+                modemSummary: Modem.summary, modemMode: Modem.modem && Modem.modem.mode ? Modem.modem.mode.label : "",
+                ussdState: Modem.ussd ? Modem.ussd.state : "", ussdText: Modem.ussd ? Modem.ussd.text : "", modemError: Modem.error,
                 dynamicLocks: DynamicLock.locks, dynamicLockDevice: DynamicLock.address,
                 automationsFired: Automations.fired,
                 language: Tr.lang, sampleWord: Tr.t("Notifications"),
@@ -1295,6 +1327,8 @@ ShellRoot {
                 sessionLastRestored: Sessions.lastRestored,
                 tour: Ui.tour || (Settings.loaded && !Settings.data.tourSeen && !Quickshell.env("SHANI_NO_TOUR")),
                 btAsk: BtAgent.ask ? BtAgent.ask.ask + ":" + BtAgent.ask.device : "",
+                btDevices: Bluetooth.devices.values.map(d => d.address + "|" + d.name + "|" + (d.paired ? "P" : "") + (d.trusted ? "T" : "") + (d.blocked ? "B" : "") + (d.wakeAllowed ? "W" : "") + (d.connected ? "C" : "")),
+                btAdapterName: Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.name : "", btAdapterError: BtAgent.adapterNameError, btMenuFor: Ui.btMenuFor,
                 btShow: BtAgent.show ? BtAgent.show.device : "",
                 speaking: Speak.speaking,
                 spoken: Speak.last,
