@@ -75,6 +75,11 @@ def strings() -> list:
             json.loads('"' + m.group(1) + '"')
             for m in re.finditer(r'\blabel:\s*"((?:[^"\\]|\\.)*)"', tools.read_text())
         )
+    # CronText.js says schedules in words (Services > Scheduled): its phrases are
+    # Tr.t()'d by the window from the catalog - every capitalised string in it
+    cron = ROOT / "Common/CronText.js"
+    if cron.is_file():
+        out.update(m.group(1) for m in re.finditer(r'"([A-Z][^"\\]*)"', cron.read_text()))
     return sorted(out)
 
 

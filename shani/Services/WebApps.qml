@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Common
+import "../Common/ToolPath.js" as ToolPath
 
 Singleton {
     id: root
@@ -12,6 +13,9 @@ Singleton {
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")) + "/shani-shell"
     readonly property string iconsDir: configDir + "/webapps/icons"
     readonly property string prefix: "shani-webapp-"
+    // launching and icons (bridge/webapp.py): the person's own browser - a Flatpak
+    // one too - as an app window, and the site's own icon
+    readonly property string tool: ToolPath.of(Quickshell.env("SHANI_WEBAPP_TOOL"), "webapp.py")
 
     property var apps: Settings.data.webApps
     onAppsChanged: sync()
@@ -63,17 +67,19 @@ Singleton {
     // Quote a value as a single shell word so no $(), backticks or quotes in
     // data from Settings/IPC can be interpreted by bash -c.
     function shQ(v) { return "'" + String(v).replace(/'/g, "'\\''") + "'"; }
-    // A URL embedded in a desktop Exec= line must contain no shell-special or
-    // desktop-quote characters: encode them as percent escapes.
-    function urlForExec(v) {
-        return encodeURI(String(v || "")).replace(/['"$`\\]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+    // One argument of a desktop entry's Exec line: double-quoted, with the four
+    // characters the spec reserves escaped, and % doubled (a field code otherwise)
+    function execArg(v) {
+        return '"' + String(v || "").replace(/[\\"`$]/g, c => "\\" + c).replace(/%/g, "%%") + '"';
     }
 
     function script() {
         const apps = (Settings.data.webApps) || []
         let lines = []
         // Remove old entries not in current list
-        lines.push('for f in "' + appsDir + '/' + prefix + '*.desktop"; do')
+        // the folder quoted, the pattern not: quoted whole, the glob never matched
+        // and a removed web app kept its entry in the launcher
+        lines.push('for f in ' + shQ(appsDir) + '/' + prefix + '*.desktop; do')
         lines.push('  [ -f "$f" ] || continue')
         lines.push('  name=$(basename "$f" .desktop | sed "s/^' + prefix + '//")')
         lines.push('  keep=0')
@@ -83,34 +89,31 @@ Singleton {
         }
         lines.push('  [ $keep -eq 0 ] && rm -f "$f"')
         lines.push('done')
-        // Create/update entries
+        // Create/update entries: the site's icon fetched once (kept in iconsDir),
+        // then the entry, which hands the address to webapp.py - no shell in it
         for (let i = 0; i < apps.length; i++) {
             const app = apps[i]
             const name = app.name || app.id || ("app" + i)
             const title = app.title || name
             const url = app.url || ""
-            const icon = app.icon || ""
             const safeName = name.replace(/[^a-zA-Z0-9_-]/g, '_')
             const wmclass = prefix + name.replace(/[^a-zA-Z0-9]/g, '-')
-            const iconLine = icon ? 'Icon=' + icon.replace(/"/g, '\\"') : ''
-            let desktop = "[Desktop Entry]\n"
-            desktop += "Name=" + title.replace(/\n/g, ' ') + "\n"
-            desktop += "Comment=Web App\n"
-            desktop += "Exec=sh -c 'for b in chromium google-chrome google-chrome-stable brave-browser brave microsoft-edge vivaldi opera firefox; do if command -v $b >/dev/null 2>&1; then case $b in firefox) exec $b --new-window \"" + urlForExec(url) + "\" ;; *) exec $b --app=\"" + urlForExec(url) + "\" --class=" + wmclass + " --name=" + wmclass + " ;; esac; fi; done; xdg-open \"" + urlForExec(url) + "\"'\n"
-            desktop += "Type=Application\n"
-            desktop += "Terminal=false\n"
-            desktop += "Categories=Network;WebBrowser;\n"
-            desktop += "StartupNotify=true\n"
-            if (iconLine) desktop += iconLine + "\n"
-            desktop += "StartupWMClass=" + wmclass + "\n"
             const filePath = appsDir + "/" + prefix + safeName + ".desktop"
-            lines.push('cat > "' + filePath + '" << \'EOF\'\n' + desktop + 'EOF')
-            lines.push('chmod +x "' + filePath + '"')
+            const iconBase = iconsDir + "/" + safeName
+            if (app.icon)
+                lines.push('ic=' + shQ(app.icon))
+            else {
+                lines.push('ic=$(ls ' + shQ(iconBase) + '.* 2>/dev/null | head -1)')
+                lines.push('[ -n "$ic" ] || ic=$(python3 ' + shQ(tool) + ' icon ' + shQ(url) + ' ' + shQ(iconBase)
+                           + ' 2>/dev/null | sed -n \'s/.*"icon": *"\\([^"]*\\)".*/\\1/p\')')
+                lines.push('[ -n "$ic" ] || ic=web-browser')
+            }
+            const entry = ["[Desktop Entry]", "Type=Application", "Name=" + title.replace(/\n/g, ' '), "Comment=Web app",
+                           "Exec=python3 " + execArg(tool) + " launch " + execArg(url) + " " + wmclass,
+                           "Terminal=false", "Categories=Network;WebBrowser;", "StartupNotify=true",
+                           "StartupWMClass=" + wmclass]
+            lines.push('{ printf "%s\\n" ' + entry.map(shQ).join(' ') + '; printf "Icon=%s\\n" "$ic"; } > ' + shQ(filePath))
         }
         return lines.join('\n')
     }
 }
-// Phase upgrade: site scraping via curl (apple-touch-icon > largest icon > /favicon.ico)
-// Browser detection via xdg-mime; reveal via ipc call vgs.webapps invoke open <name>
-// Full plugin: site scraping via curl (apple-touch-icon > largest icon > /favicon.ico), icon storage
-// Browser detection via xdg-mime, reveal via ipc call, desktop entry generation with xdg-mime integration

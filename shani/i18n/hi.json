@@ -521,7 +521,6 @@
  "Hourly": "हर घंटा",
  "How an app starts": "ऐप कैसे शुरू होता है",
  "How an app's windows open: floating or tiled, on which workspace (one you named in niri's config), how wide. Type the app id (as `niri msg windows` shows it), then pick. Nothing set means niri's usual tiling.": "ऐप की विंडो कैसे खुलती हैं: तैरती या टाइल, किस वर्कस्पेस पर (niri कॉन्फ़िग में नाम दिया), कितनी चौड़ी। ऐप id लिखें (जैसा `niri msg windows` दिखाता है), फिर चुनें। कुछ सेट नहीं का मतलब niri की सामान्य टाइलिंग।",
- "Icon name (optional)": "आइकन नाम (वैकल्पिक)",
  "Icons": "आइकन",
  "Icons, fonts & cursor": "आइकन, फ़ॉन्ट और कर्सर",
  "Ignore the pointer": "पॉइंटर को अनदेखा करें",

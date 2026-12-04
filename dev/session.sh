@@ -17,6 +17,7 @@ export SHANI_DICTATE_TOOL=/work/bridge/dictate.py SHANI_DICTATE_ENGINE=whisper-c
 # systemd-coredump-shaped JSON lines to (Services/Crashes)
 : > /tmp/fake-coredumps.jsonl
 export SHANI_CRASH_FEED="tail -n 0 -F /tmp/fake-coredumps.jsonl"
+export SHANI_WEBAPP_TOOL=/work/bridge/webapp.py
 export SHANI_RENDER_TOOL=/work/bridge/render.py SHANI_RENDERER="${SHANI_RENDERER-Test GPU (harness)}"
 export SHANI_WHISPER_MODEL=/opt/whisper/ggml-tiny.en.bin
 # no Bluetooth in a container: a stand-in for bridge/bt-agent.py (tests/test_bt_agent.py

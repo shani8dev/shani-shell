@@ -4,11 +4,18 @@
 // commands; this window is the view.
 import QtQuick
 import QtQuick.Layouts
+import "../../Common/CronText.js" as CronText
 import qs.Common
 import qs.Services
 
 AppWindow {
     id: win
+    // a cron schedule in words (Common/CronText), or "" when it is not a common one
+    function cronWords(expr) {
+        const d = CronText.describe(expr);
+        if (d.key === "") return "";
+        return d.args.length === 2 ? Tr.t(d.key, d.args[0], d.args[1]) : d.args.length === 1 ? Tr.t(d.key, d.args[0]) : Tr.t(d.key);
+    }
     appName: "Services"
     visible: Ui.servicesApp
     onGone: Ui.servicesApp = false
@@ -152,8 +159,12 @@ AppWindow {
                 width: ListView.view.width
                 interactive: false
                 icon: "preferences-system-time"
-                title: modelData.line
-                subtitle: Tr.t("Entry %1", modelData.index + 1)
+                // the schedule in words when it is a common one ("Weekdays at 09:00 · backup.sh")
+                readonly property var parts: String(modelData.line).trim().split(/\s+/)
+                readonly property bool special: parts.length > 0 && parts[0].startsWith("@")
+                readonly property var said: win.cronWords(special ? parts[0] : parts.slice(0, 5).join(" "))
+                title: said !== "" ? said : modelData.line
+                subtitle: said !== "" ? (special ? parts.slice(1) : parts.slice(5)).join(" ") : Tr.t("Entry %1", modelData.index + 1)
                 extra: ConfirmButton {
                     id: cronRemoveConfirm
                     // cron entries are keyed by their position; the action keeps
@@ -179,11 +190,35 @@ AppWindow {
             }
         }
 
+        // when: the common schedules by click (typing a cron line stays possible);
+        // what the chosen schedule means is said under them
+        Flow {
+            Layout.fillWidth: true
+            visible: SysServices.tab === "cron"
+            spacing: Theme.px(6)
+            Repeater {
+                model: CronText.CHOICES
+                Choice {
+                    required property var modelData
+                    text: Tr.t(modelData[0])
+                    selected: sched.text.trim() === modelData[1]
+                    onClicked: sched.text = modelData[1]
+                }
+            }
+        }
+        Text {
+            Layout.fillWidth: true
+            visible: SysServices.tab === "cron" && sched.text.trim() !== ""
+            text: win.cronWords(sched.text) !== "" ? win.cronWords(sched.text) : Tr.t("A custom schedule (minute, hour, day, month, weekday)")
+            color: Theme.dim
+            font.family: Theme.font
+            font.pixelSize: Theme.type("small")
+        }
         RowLayout {
             Layout.fillWidth: true
             visible: SysServices.tab === "cron"
             spacing: Theme.px(6)
-            TextField { id: sched; Layout.fillWidth: true; placeholder: Tr.t("Schedule, e.g. 0 9 * * 1-5"); label: Tr.t("When") }
+            TextField { id: sched; Layout.fillWidth: true; text: "0 9 * * *"; placeholder: Tr.t("Or a cron schedule of your own"); label: Tr.t("When") }
             TextField { id: cmd; Layout.fillWidth: true; placeholder: Tr.t("The command to run"); label: Tr.t("What") }
             Button {
                 text: Tr.t("Add")
@@ -191,7 +226,7 @@ AppWindow {
                 enabled: sched.text.trim() !== "" && cmd.text.trim() !== "" && !SysServices.busy
                 onClicked: {
                     SysServices.cronAdd(sched.text.trim(), cmd.text.trim());
-                    sched.text = ""; cmd.text = "";
+                    cmd.text = "";
                 }
             }
         }

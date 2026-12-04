@@ -87,17 +87,12 @@ ColumnLayout {
                 Layout.fillWidth: true
                 placeholder: Tr.t("URL (e.g., https://example.com)")
             }
-            TextField {
-                id: iconInput
-                Layout.fillWidth: true
-                placeholder: Tr.t("Icon name (optional)")
-            }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.px(8)
                 Button {
                     text: Tr.t("Cancel")
-                    onClicked: { addDialog.visible = false; nameInput.text = ""; urlInput.text = ""; iconInput.text = "" }
+                    onClicked: { addDialog.visible = false; nameInput.text = ""; urlInput.text = "" }
                 }
                 Button {
                     text: Tr.t("Add")
@@ -108,13 +103,12 @@ ColumnLayout {
                             name: nameInput.text || urlInput.text,
                             title: nameInput.text || urlInput.text,
                             url: urlInput.text,
-                            icon: iconInput.text
+                            icon: ""            // the site's own, fetched (Services/WebApps)
                         })
                         Settings.data.webApps = apps
                         addDialog.visible = false
                         nameInput.text = ""
                         urlInput.text = ""
-                        iconInput.text = ""
                     }
                 }
             }
