@@ -1131,6 +1131,8 @@ PanelWindow {
                                         model: section.modelData.grid ? [] : section.modelData.items
                                         Rectangle {
                                             id: row
+                                            // the arrows and the d-pad move the launcher's own highlight over the rows too
+                                            objectName: "nav:keys"
                                             required property var modelData
                                             required property int index
                                             readonly property bool isSel: win.sel === section.base + index

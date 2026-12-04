@@ -105,7 +105,13 @@ Variants {
         Timer {
             id: inlineReload
             interval: 200
-            onTriggered: { AppMenu.load(Niri.focusedWindow); bar.inlineMenu = -1; bar.inlineExpanded = ({}); }
+            // not while the window menu is open: it takes the keyboard, so niri has no
+            // focused window, and AppMenu is shared - reading "no window" here wiped
+            // the menus the window menu had just read
+            onTriggered: {
+                if (Ui.windowMenu) return;
+                AppMenu.load(Niri.focusedWindow); bar.inlineMenu = -1; bar.inlineExpanded = ({});
+            }
         }
         Connections {
             target: Niri

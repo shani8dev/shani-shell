@@ -131,12 +131,14 @@ saved="$HOME/contacts.vcf"
     || result contacts-parity-export-chosen FAIL "$(head -c 120 "$saved" 2>&1)"
 
 after_save=$(q "['contactsCount']")
-# ConfirmButton keeps its accessible name when armed: press the same control twice
+# ConfirmButton says it is armed in its name ("Delete chosen contacts, Tap
+# again to delete"): the second press is that armed control
 DEL="button:^Delete chosen contacts$"
-press_wait "$DEL" && a11y_wait "$DEL" \
+ARMED="button:^Delete chosen contacts, Tap again to delete$"
+press_wait "$DEL" && a11y_wait "$ARMED" \
     && result contacts-parity-delete-arms PASS \
     || result contacts-parity-delete-arms FAIL "the delete button was not pressable"
-press_wait "$DEL"
+press_wait "$ARMED"
 waitfor "d['contactsCount'] == $((after_save - 2))" 10 \
     && result contacts-parity-delete-chosen PASS "$(q "['contactsCount']")" \
     || result contacts-parity-delete-chosen FAIL "$(q "['contactsCount']")"

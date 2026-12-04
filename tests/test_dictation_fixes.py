@@ -52,15 +52,17 @@ def test_recorder_failure_does_not_run_stt():
     # fix 2: only a clean exit may reach transcribing; a stale WAV is dropped.
     exited = _object(DICTATION, "onExited: (code, status)")
     failure = exited[
-        exited.index("if (code !== 0 && code !== 130)") : exited.index('root.phase = "transcribing"')
+        exited.index("if (code !== 0 && !ours)") : exited.index('root.phase = "transcribing"')
     ]
     assert "root.dropWav()" in failure
     assert 'root.phase = "idle"' in failure
     assert "notify-send" in failure
     assert "stt.running" not in failure
-    # our own stop (SIGINT from the button or the 60 s cap) is pw-record's 130:
-    # a recording, not a failure
-    assert "code !== 130" in failure
+    # our own stop (SIGINT from the button or the 60 s cap) is a recording, not a
+    # failure, whatever pw-record exits with (it exits 1 on SIGINT now)
+    assert "const ours = root._stopped || Date.now() - root._startedAt >= 59000;" in exited
+    toggle = DICTATION[DICTATION.index("function toggle()"):]
+    assert toggle.index("root._stopped = true;") < toggle.index("rec.signal(2);")
 
 
 def test_recording_is_bounded_and_exposes_a_countdown():

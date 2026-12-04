@@ -154,7 +154,7 @@ def test_new_apps_are_registered_in_cli_shell_ids_and_ipc():
         assert f'"{title}"' in ids, f"ShellApps.js has no {title}"
     for flag in TOOL_FLAGS:
         if flag in ("startupManager", "scheduled"):     # Settings pages now: the IPC opens the page
-            assert f"{flag}Open() {{ Ui.openSettings(" in shell, flag
+            assert f"{flag}Open() {{ Qt.callLater(() => Ui.openSettings(" in shell, flag
             continue
         assert f"Ui.{flag}" in shell, f"shell.qml does not load the {flag} surface"
         assert f"{flag}Open" in shell, f"shell.qml has no {flag}Open IPC"

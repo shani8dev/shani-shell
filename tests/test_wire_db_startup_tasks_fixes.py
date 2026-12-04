@@ -28,7 +28,8 @@ def test_tasks_header_opens_scheduled_through_the_shells_ui_path():
     # Scheduled tasks is Settings > Automations now: the button and the IPC go there
     assert 'text: Tr.t("Automations")' in TASKS
     assert 'onClicked: Ui.openSettings("automations")' in TASKS
-    assert 'function scheduledOpen() { Ui.openSettings("automations"); }' in SHELL
+    # opened on the next turn of the loop: the IPC call answers at once
+    assert 'function scheduledOpen() { Qt.callLater(() => Ui.openSettings("automations")); }' in SHELL
 
 
 def test_database_browser_prefills_its_path_from_the_clipboard():

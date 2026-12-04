@@ -16,6 +16,8 @@ Singleton {
     property string last: ""             // the last transcript (for `state`)
     property string error: ""
     property int secondsLeft: 0          // recording countdown, for a listening chip
+    property bool _stopped: false        // the person (or the cap) ended the recording
+    property real _startedAt: 0
     readonly property string wav: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/shani-dictation.wav"
     readonly property string tool: ToolPath.of(Quickshell.env("SHANI_DICTATE_TOOL"), "dictate.py")
 
@@ -27,8 +29,10 @@ Singleton {
         return l || "auto";
     }
     function toggle() {
-        if (phase === "recording")
+        if (phase === "recording") {
+            root._stopped = true;
             rec.signal(2);
+        }
         else if (phase === "idle")
             start();
     }
@@ -41,6 +45,8 @@ Singleton {
         }
         secondsLeft = 60;
         phase = "recording";
+        root._stopped = false;
+        root._startedAt = Date.now();
         rec.running = true;
     }
     // Raw speech must not outlive the transcription (or a cancelled run).
@@ -65,9 +71,12 @@ Singleton {
                 root.dropWav();     // cancelled: no STT will read the file
                 return;
             }
-            // our own stop is SIGINT (the button, or timeout's 60 s cap): pw-record
-            // then exits 130 with the recording written - that is a recording
-            if (code !== 0 && code !== 130) {
+            // our own stop is SIGINT (the button, or timeout's 60 s cap): the
+            // recording is written, whatever pw-record then exits with (130 once,
+            // 1 in today's PipeWire - which threw every dictation away as "could
+            // not record"). Ending by itself before that is the failure.
+            const ours = root._stopped || Date.now() - root._startedAt >= 59000;
+            if (code !== 0 && !ours) {
                 // denied/busy/missing mic: never transcribe a stale or empty WAV
                 root.dropWav();
                 root.phase = "idle";

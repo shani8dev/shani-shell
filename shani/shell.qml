@@ -544,7 +544,7 @@ ShellRoot {
         function dictionaryOpen() { Ui.closeAll(); Ui.dictionary = true; }
         function dictionaryClose() { Ui.dictionary = false; }
         // Scheduled tasks and the Startup manager are Settings pages now
-        function scheduledOpen() { Ui.openSettings("automations"); }
+        function scheduledOpen() { Qt.callLater(() => Ui.openSettings("automations")); }
         function scheduledClose() { if (Ui.settingsCat === "automations") Ui.settingsOpen = false; }
         function podcastsOpen() { Ui.closeAll(); Ui.podcasts = true; }
         function podcastsClose() { Ui.podcasts = false; }
@@ -554,7 +554,7 @@ ShellRoot {
         function netToolsClose() { Ui.netTools = false; }
         function databaseBrowserOpen() { Ui.closeAll(); Ui.databaseBrowser = true; }
         function databaseBrowserClose() { Ui.databaseBrowser = false; }
-        function startupManagerOpen() { Ui.openSettings("apps"); }
+        function startupManagerOpen() { Qt.callLater(() => Ui.openSettings("apps")); }
         function startupManagerClose() { if (Ui.settingsCat === "apps") Ui.settingsOpen = false; }
         // Gateway was merged: its peers are Nearby Share's, its VPN list Settings > Network's
         function gatewayOpen() { Ui.closeAll(); Ui.nearby = true; }
@@ -603,9 +603,9 @@ ShellRoot {
         function softwareTab(tab: string) { Ui.openSoftware(tab); }
         function softwareSearch(words: string) { Ui.openSoftware("explore"); Ui.softwareQuery = words; }
         function softwareInstallRef(path: string) { Ui.closeAll(); Ui.software = true; Ui.softwareRef = path; }
-        function cleanUpOpen() { Ui.openSettings("storage"); }
+        function cleanUpOpen() { Qt.callLater(() => Ui.openSettings("storage")); }
         function weatherOpen() { Ui.closeAll(); Ui.weather = true; }
-        function screenTimeOpen() { Ui.openSettings("screentime"); }
+        function screenTimeOpen() { Qt.callLater(() => Ui.openSettings("screentime")); }
         // the tools that are an action, not a window (their desktop entries start these)
         function screenshotTool() { Ui.closeAll(); Niri.action("screenshot"); }
         function colorPicker() { Ui.closeAll(); Quickshell.execDetached(["sh", "-c", "c=$(niri msg pick-color | sed -n 's/^Hex: //p'); [ -n \"$c\" ] && printf %s \"$c\" | wl-copy && notify-send -a 'Color picker' -i color-select \"$c\" 'Copied'"]); }
@@ -836,13 +836,17 @@ ShellRoot {
         function remoteMenu() { if (!Lock.locked) GamepadNav.act("menu"); }
         function remoteKeyboard() { Osk.remote ? Osk.cancelRemote() : Osk.openRemote(); }
         function whatsNewCheck() { WhatsNew.check(); }
-        function settings() { Ui.openSettings(""); }
-        function settingsCategory(cat: string) { Ui.openSettings(cat); }
-        function settingsAt(cat: string, section: string) { Ui.openSettings(cat, section); }
+        // answered at once, opened on the next turn of the loop: building the
+        // Settings window inside the call held the caller until it was made -
+        // over 10 s on a slow machine, and the first-login gate's `qs ipc call`
+        // timed out (2026-12-04 niri ISO)
+        function settings() { Qt.callLater(() => Ui.openSettings("")); }
+        function settingsCategory(cat: string) { Qt.callLater(() => Ui.openSettings(cat)); }
+        function settingsAt(cat: string, section: string) { Qt.callLater(() => Ui.openSettings(cat, section)); }
         // Settings > Chronoa: its pages and the engine switch. Both go through
         // the same singleton the switch's click uses, so a live check drives
         // the path a person drives (no second copy of the systemctl call).
-        function chronoaSettingsPage(name: string) { Ui.chronoaSettingsPage = name; Ui.openSettings("chronoa"); }
+        function chronoaSettingsPage(name: string) { Ui.chronoaSettingsPage = name; Qt.callLater(() => Ui.openSettings("chronoa")); }
         function chronoaEngine(on: string) { ChronoaEngine.setEngine(on === "on" || on === "true" || on === "1"); }
         // an API key goes to the engine's own keyring through the same call a
         // person's Connect button makes (never through GSettings)

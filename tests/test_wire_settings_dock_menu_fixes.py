@@ -46,7 +46,7 @@ def test_settings_index_has_a_deep_link_per_new_app():
         # the link is a real IPC opener for this exact Ui flag
         if cat in ("apps", "automations") and flag in ("startupManager", "scheduled"):
             # a Settings page now: the IPC opens that page
-            assert f'function {ipc}() {{ Ui.openSettings("{cat}"); }}' in shell, ipc
+            assert f'function {ipc}() {{ Qt.callLater(() => Ui.openSettings("{cat}")); }}' in shell, ipc
             continue
         opener = f"function {ipc}() {{ Ui.closeAll(); Ui.{flag} = true; }}"
         opener_with_file = f"function {ipc}(path: string) {{ Ui.closeAll(); if (path) Nearby.pending = [path]; Ui.{flag} = true; }}"
