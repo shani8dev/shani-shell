@@ -283,8 +283,8 @@ def test_ui_flags_and_close_all():
 def test_shell_lazy_loads_panels_and_exposes_ipc():
     t = read(SHANI / "shell.qml")
     assert "import qs.Modules.PdfSigner" in t and "import qs.Modules.DiskUsage" in t
-    assert 'LazyLoader { active: Ui.pdfSigner; source: "Modules/PdfSigner/PdfSignerPanel.qml" }' in t
-    assert 'LazyLoader { active: Ui.diskUsage; source: "Modules/DiskUsage/DiskUsagePanel.qml" }' in t
+    assert 'LazyLoader { active: (Ui.pdfSigner) && source !== ""; source: (Ui.pdfSigner) ? "Modules/PdfSigner/PdfSignerPanel.qml" : "" }' in t
+    assert 'LazyLoader { active: (Ui.diskUsage) && source !== ""; source: (Ui.diskUsage) ? "Modules/DiskUsage/DiskUsagePanel.qml" : "" }' in t
     services = t.split("_services")[1].split("]")[0]
     assert "PdfSigner" in services and "DiskUsage" in services
     for fn in ("pdfSignerOpen", "pdfSignerClose", "pdfSignerToggle", "pdfSignerSave",

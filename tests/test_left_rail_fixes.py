@@ -48,7 +48,7 @@ def test_left_rail_is_on_by_default_and_lazy_loaded():
     assert "visible: Settings.data.leftRail" in RAIL
     assert "property bool leftRail: true" in SETTINGS
     assert (
-        'LazyLoader { active: Settings.data.leftRail; source: "Modules/LeftRail/LeftRail.qml" }'
+        'LazyLoader { active: (Settings.data.leftRail) && source !== ""; source: (Settings.data.leftRail) ? "Modules/LeftRail/LeftRail.qml" : "" }'
         in SHELL
     )
 

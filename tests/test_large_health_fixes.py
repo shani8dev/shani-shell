@@ -362,7 +362,7 @@ def test_one_ui_flag_and_a_lazy_window():
     u, sh = read(UI), read(SHELL)
     assert u.count("property bool health: false") == 1
     assert (
-        'LazyLoader { active: Ui.health; source: "Modules/Health/HealthWindow.qml" }'
+        'LazyLoader { active: (Ui.health) && source !== ""; source: (Ui.health) ? "Modules/Health/HealthWindow.qml" : "" }'
         in sh
     )
     assert WINDOW.is_file() and SERVICE.is_file()

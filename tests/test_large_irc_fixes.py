@@ -281,7 +281,7 @@ def test_window_has_reconnect_status_empty_and_error_states_and_at_names():
 def test_ui_has_exactly_one_new_bool_and_shell_loads_the_window():
     assert re.search(r"^\s*property bool irc: false\b", UI, re.M)
     assert len(re.findall(r"property bool irc: false", UI)) == 1
-    assert 'LazyLoader { active: Ui.irc; source: "Modules/Irc/IrcWindow.qml" }' in SHELL
+    assert 'LazyLoader { active: (Ui.irc) && source !== ""; source: (Ui.irc) ? "Modules/Irc/IrcWindow.qml" : "" }' in SHELL
     assert "Irc," in SHELL  # singleton stays alive
 
 

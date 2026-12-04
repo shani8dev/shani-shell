@@ -251,7 +251,7 @@ def test_every_surface_read_on_first_open_is_there():
     """A `source:` loader names a file; a renamed or moved one is found only
     when a person opens that surface (nothing compiles it at load)."""
     shell = (SHANI / "shell.qml").read_text()
-    named = re.findall(r'LazyLoader \{ active: [^;]+; source: "([^"]+)" \}', shell)
+    named = re.findall(r'LazyLoader \{ active: \([^;]+\) && source !== ""; source: \([^;]*?\) \? "([^"]+)" : "" \}', shell)
     assert len(named) >= 20, "the pattern no longer matches shell.qml"
     assert [n for n in named if not (SHANI / n).is_file()] == []
     # and each is opened, for real, by the suite (dev/shell-parts/apps.sh or the main run)
@@ -261,7 +261,7 @@ def test_every_surface_read_on_first_open_is_there():
         for p in [ROOT / "bin/shani", ROOT / "dev/shell-test.sh"]
         + sorted((ROOT / "dev/shell-parts").glob("*.sh"))
     )
-    for flag in re.findall(r"LazyLoader \{ active: Ui\.(\w+); source:", shell):
+    for flag in re.findall(r"LazyLoader \{ active: \(Ui\.(\w+)\) && source", shell):
         assert re.search(r"\b%s\b" % flag, opened, re.I), (
             f"nothing in the suite opens Ui.{flag}"
         )
@@ -273,7 +273,7 @@ def test_a_surface_read_on_first_open_imports_its_own_folder():
     opened). Using one from its own folder needs `import qs.Modules.<Folder>`."""
     shell = (SHANI / "shell.qml").read_text()
     wrong = []
-    for src in re.findall(r'LazyLoader \{ active: [^;]+; source: "([^"]+)" \}', shell):
+    for src in re.findall(r'LazyLoader \{ active: \([^;]+\) && source !== ""; source: \([^;]*?\) \? "([^"]+)" : "" \}', shell):
         f = SHANI / src
         siblings = {p.stem for p in f.parent.glob("*.qml") if p != f}
         used = {

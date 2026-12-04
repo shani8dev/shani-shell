@@ -357,8 +357,11 @@ PanelWindow {
         ] };
     }
 
-    // parental controls' blocked apps are left out (AppFilter)
-    readonly property var apps: DesktopEntries.applications.values.filter(a => !a.noDisplay && AppFilter.allowed(a.id))
+    // parental controls' blocked apps are left out (AppFilter). Only while the
+    // launcher is open: hidden, every service finishing its start (the desktop
+    // entries, the usage counts, recent files) rebuilt the whole answer and all
+    // its tiles - 77 times at login, ~3 s of the shell's start (qmlprofiler)
+    readonly property var apps: win.visible ? DesktopEntries.applications.values.filter(a => !a.noDisplay && AppFilter.allowed(a.id)) : []
     readonly property var appWords: { const m = {}; for (const a of apps) m[a.id] = Fuzzy.words(a.name + " " + (a.genericName || "")); return m; }
     // desktop entries say "Network", the chip is called "Internet"; filter on
     // the id and only change the label, so the chip reaches Mail/Feeds/IRC etc.
@@ -374,6 +377,8 @@ PanelWindow {
 
     // ---- the answer, as sections; `flat` is what the keyboard walks ----------
     readonly property var sections: {
+        if (!win.visible)
+            return [];          // made when it opens (see `apps`)
         const parsed = LauncherEntries.parseQuery(win.q.trim());
         const op = parsed.op;
         // "clip:" is the clipboard mode by another name; every other operator

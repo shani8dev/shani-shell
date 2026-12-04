@@ -107,7 +107,7 @@ def test_player_and_fonts_are_registered():
     # the Player panel is the Media Player's "Other apps" page now
     assert "OtherPlayersPage {" in read("shani/Modules/MediaPlayer/MediaPlayerWindow.qml")
     assert 'PlayQueue.page = "apps"; PlayQueue.shown = true;' in shell
-    assert 'LazyLoader { active: Ui.fonts; source: "Modules/Fonts/FontsPanel.qml" }' in shell
+    assert 'LazyLoader { active: (Ui.fonts) && source !== ""; source: (Ui.fonts) ? "Modules/Fonts/FontsPanel.qml" : "" }' in shell
     assert "function togglePlayer(" in shell
     assert "function toggleFonts(" in shell
     ui = read("shani/Common/Ui.qml")

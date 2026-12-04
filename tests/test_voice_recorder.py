@@ -179,7 +179,7 @@ def test_ui_flag_and_close_all():
 
 def test_shell_lazy_loads_panel_and_exposes_ipc():
     t = (SHANI / "shell.qml").read_text()
-    assert 'LazyLoader { active: Ui.voiceRecorder; source: "Modules/VoiceRecorder/VoiceRecorderPanel.qml" }' in t
+    assert 'LazyLoader { active: (Ui.voiceRecorder) && source !== ""; source: (Ui.voiceRecorder) ? "Modules/VoiceRecorder/VoiceRecorderPanel.qml" : "" }' in t
     assert "import qs.Modules.VoiceRecorder" in t
     assert "VoiceRecorder" in t.split("_services")[1].split("]")[0]
     for fn in ("voiceRecorderOpen", "voiceRecorderClose", "voiceRecorderToggle",

@@ -316,7 +316,7 @@ def test_ui_flag_and_close_all():
 def test_shell_lazy_loads_panel_and_exposes_ipc():
     t = (SHANI / "shell.qml").read_text()
     assert (
-        'LazyLoader { active: Ui.videoTrimmer; source: "Modules/VideoTrimmer/VideoTrimmerPanel.qml" }'
+        'LazyLoader { active: (Ui.videoTrimmer) && source !== ""; source: (Ui.videoTrimmer) ? "Modules/VideoTrimmer/VideoTrimmerPanel.qml" : "" }'
         in t
     )
     assert "import qs.Modules.VideoTrimmer" in t

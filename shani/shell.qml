@@ -99,6 +99,11 @@ ShellRoot {
     ScreenCorners {}
     DesktopWidgets {}
     MoreWidgets {}
+    // A LazyLoader given a file builds its component - compiling the whole
+    // file - when the loader is made, opened or not: each loader below names its
+    // file only while it is wanted (compiled once; kept in memory after), and
+    // turns on only once it has it: made active first, it found no file and
+    // made nothing when the file came.
     LazyLoader { active: Settings.loaded && Settings.data.desktopIcons; DesktopIcons {} }
     Bar {}
     Island {}
@@ -149,16 +154,16 @@ ShellRoot {
     // rarely opened panels: read and compiled when first opened, not at sign-in
     // (measured: 527 -> 512 MB idle). A mistake in one therefore shows when it
     // is opened, not at load - dev/shell-parts/apps.sh opens every one of them.
-    LazyLoader { active: Ui.layoutSwitcher; source: "Modules/LayoutSwitcher/LayoutSwitcher.qml" }
-    LazyLoader { active: Ui.windowLayouts; source: "Modules/WindowLayouts/WindowLayouts.qml" }
+    LazyLoader { active: (Ui.layoutSwitcher) && source !== ""; source: (Ui.layoutSwitcher) ? "Modules/LayoutSwitcher/LayoutSwitcher.qml" : "" }
+    LazyLoader { active: (Ui.windowLayouts) && source !== ""; source: (Ui.windowLayouts) ? "Modules/WindowLayouts/WindowLayouts.qml" : "" }
     Keyboard {}
     OskButton {}
-    LazyLoader { active: Ui.windowMenu; source: "Modules/WindowMenu/WindowMenu.qml" }
+    LazyLoader { active: (Ui.windowMenu) && source !== ""; source: (Ui.windowMenu) ? "Modules/WindowMenu/WindowMenu.qml" : "" }
     HotCorners {}
-    LazyLoader { active: Ui.processes; source: "Modules/Processes/Processes.qml" }
-    LazyLoader { active: Ui.logs; source: "Modules/Logs/LogsPanel.qml" }
+    LazyLoader { active: (Ui.processes) && source !== ""; source: (Ui.processes) ? "Modules/Processes/Processes.qml" : "" }
+    LazyLoader { active: (Ui.logs) && source !== ""; source: (Ui.logs) ? "Modules/Logs/LogsPanel.qml" : "" }
     LazyLoader { active: Captions.on; CaptionBar {} }
-    LazyLoader { active: Ui.magnifier; source: "Modules/Magnifier/Magnifier.qml" }
+    LazyLoader { active: (Ui.magnifier) && source !== ""; source: (Ui.magnifier) ? "Modules/Magnifier/Magnifier.qml" : "" }
     LazyLoader { active: Ui.annotate; Annotate {} }
     LazyLoader { id: whiteboardLoader; active: Ui.whiteboard; Whiteboard {} }
     LazyLoader { active: Ui.settingsOpen; SettingsWindow {} }
@@ -167,71 +172,71 @@ ShellRoot {
     PairDialog {}
     LazyLoader { active: Displays.pending; DisplayConfirm {} }
     LazyLoader { active: Ui.tour || (Settings.loaded && Settings.data.tourEnabled && !Settings.data.tourSeen && !Quickshell.env("SHANI_NO_TOUR")); Tour {} }
-    LazyLoader { active: Qr.shown; source: "Modules/QrView/QrView.qml" }
-    LazyLoader { active: Calculator.shown; source: "Modules/Calculator/Calculator.qml" }
-    LazyLoader { active: Ui.calendar; source: "Modules/Calendar/CalendarPanel.qml" }
-    LazyLoader { active: Viewer.shown; source: "Modules/Viewer/Viewer.qml" }
-    LazyLoader { active: PdfViewer.shown; source: "Modules/PdfReader/PdfReader.qml" }
-    LazyLoader { active: Camera.open; source: "Modules/Camera/CameraPanel.qml" }
-    LazyLoader { active: Ui.maps; source: "Modules/Maps/MapsPanel.qml" }
-    LazyLoader { active: Ui.fonts; source: "Modules/Fonts/FontsPanel.qml" }
-    LazyLoader { active: Ui.voiceRecorder; source: "Modules/VoiceRecorder/VoiceRecorderPanel.qml" }
-    LazyLoader { active: Ui.downloads; source: "Modules/Downloads/DownloadsWindow.qml" }
-    LazyLoader { active: Ui.paint; source: "Modules/Paint/PaintWindow.qml" }
-    LazyLoader { active: Ui.help; source: "Modules/Help/HelpWindow.qml" }
-    LazyLoader { active: Ui.notes; source: "Modules/Notes/NotesPanel.qml" }
-    LazyLoader { active: Ui.feeds; source: "Modules/Feeds/FeedsWindow.qml" }
-    LazyLoader { active: Ui.mail; source: "Modules/Mail/MailWindow.qml" }
-    LazyLoader { active: Ui.servicesApp; source: "Modules/Services/ServicesWindow.qml" }
-    LazyLoader { active: Ui.calls; source: "Modules/Calls/CallsWindow.qml" }
+    LazyLoader { active: (Qr.shown) && source !== ""; source: (Qr.shown) ? "Modules/QrView/QrView.qml" : "" }
+    LazyLoader { active: (Calculator.shown) && source !== ""; source: (Calculator.shown) ? "Modules/Calculator/Calculator.qml" : "" }
+    LazyLoader { active: (Ui.calendar) && source !== ""; source: (Ui.calendar) ? "Modules/Calendar/CalendarPanel.qml" : "" }
+    LazyLoader { active: (Viewer.shown) && source !== ""; source: (Viewer.shown) ? "Modules/Viewer/Viewer.qml" : "" }
+    LazyLoader { active: (PdfViewer.shown) && source !== ""; source: (PdfViewer.shown) ? "Modules/PdfReader/PdfReader.qml" : "" }
+    LazyLoader { active: (Camera.open) && source !== ""; source: (Camera.open) ? "Modules/Camera/CameraPanel.qml" : "" }
+    LazyLoader { active: (Ui.maps) && source !== ""; source: (Ui.maps) ? "Modules/Maps/MapsPanel.qml" : "" }
+    LazyLoader { active: (Ui.fonts) && source !== ""; source: (Ui.fonts) ? "Modules/Fonts/FontsPanel.qml" : "" }
+    LazyLoader { active: (Ui.voiceRecorder) && source !== ""; source: (Ui.voiceRecorder) ? "Modules/VoiceRecorder/VoiceRecorderPanel.qml" : "" }
+    LazyLoader { active: (Ui.downloads) && source !== ""; source: (Ui.downloads) ? "Modules/Downloads/DownloadsWindow.qml" : "" }
+    LazyLoader { active: (Ui.paint) && source !== ""; source: (Ui.paint) ? "Modules/Paint/PaintWindow.qml" : "" }
+    LazyLoader { active: (Ui.help) && source !== ""; source: (Ui.help) ? "Modules/Help/HelpWindow.qml" : "" }
+    LazyLoader { active: (Ui.notes) && source !== ""; source: (Ui.notes) ? "Modules/Notes/NotesPanel.qml" : "" }
+    LazyLoader { active: (Ui.feeds) && source !== ""; source: (Ui.feeds) ? "Modules/Feeds/FeedsWindow.qml" : "" }
+    LazyLoader { active: (Ui.mail) && source !== ""; source: (Ui.mail) ? "Modules/Mail/MailWindow.qml" : "" }
+    LazyLoader { active: (Ui.servicesApp) && source !== ""; source: (Ui.servicesApp) ? "Modules/Services/ServicesWindow.qml" : "" }
+    LazyLoader { active: (Ui.calls) && source !== ""; source: (Ui.calls) ? "Modules/Calls/CallsWindow.qml" : "" }
     // the shell's own incoming-call card; the phone service no longer posts one
-    LazyLoader { active: !!(Link.incoming && Link.incoming.id); source: "Modules/Calls/IncomingCall.qml" }
-    LazyLoader { active: Ui.messages; source: "Modules/Messages/MessagesWindow.qml" }
-    LazyLoader { active: Ui.devices; source: "Modules/Devices/DevicesWindow.qml" }
-    LazyLoader { active: Ui.textEditor; source: "Modules/TextEditor/TextEditorPanel.qml" }
-    LazyLoader { active: PlayQueue.shown; source: "Modules/MediaPlayer/MediaPlayerWindow.qml" }
-    LazyLoader { active: Ui.clocks; source: "Modules/Clocks/ClocksWindow.qml" }
-    LazyLoader { active: Ui.authenticator; source: "Modules/Authenticator/AuthenticatorWindow.qml" }
-    LazyLoader { active: Ui.passwords; source: "Modules/Passwords/PasswordsWindow.qml" }
-    LazyLoader { active: Ui.software; source: "Modules/Software/SoftwareWindow.qml" }
-    LazyLoader { active: Ui.containers; source: "Modules/Containers/ContainersWindow.qml" }
-    LazyLoader { active: Calibrate.kind !== ""; source: "Modules/Calibrate/CalibrateOverlay.qml" }
-    LazyLoader { active: Ui.nearby; source: "Modules/Nearby/NearbyWindow.qml" }
-    LazyLoader { active: Ui.converter; source: "Modules/Converter/ConverterWindow.qml" }
-    LazyLoader { active: Ui.tasks; source: "Modules/Tasks/TasksWindow.qml" }
-    LazyLoader { active: Ui.contacts; source: "Modules/Contacts/ContactsWindow.qml" }
-    LazyLoader { active: Ui.health; source: "Modules/Health/HealthWindow.qml" }
-    LazyLoader { active: Ui.backgroundServices; source: "Modules/Background/BackgroundServices.qml" }
-    LazyLoader { active: QuickLook.shown; source: "Modules/QuickLook/QuickLookSheet.qml" }
-    LazyLoader { active: WritingTools.shown; source: "Modules/WritingTools/WritingToolsSheet.qml" }
-    LazyLoader { active: Ui.photos; source: "Modules/Photos/PhotosWindow.qml" }
-    LazyLoader { active: Ui.translate; source: "Modules/Translate/TranslateWindow.qml" }
-    LazyLoader { active: Ui.weather; source: "Modules/Weather/WeatherWindow.qml" }
-    LazyLoader { active: Archive.shown; source: "Modules/Archives/ArchivesWindow.qml" }
-    LazyLoader { active: Ui.scanner; source: "Modules/Scanner/ScannerPanel.qml" }
-    LazyLoader { active: Ui.kundali; source: "Modules/Kundali/KundaliPanel.qml" }
-    LazyLoader { active: Ui.models; source: "Modules/Models/ModelsWindow.qml" }
-    LazyLoader { active: Ui.studio; source: "Modules/Studio/StudioWindow.qml" }
-    LazyLoader { active: Ui.dictionary; source: "Modules/Dictionary.qml" }
-    LazyLoader { active: Ui.podcasts; source: "Modules/MediaPlayer/PodcastWindow.qml" }
-    LazyLoader { active: Ui.teleprompter; source: "Modules/Teleprompter.qml" }
-    LazyLoader { active: Ui.netTools; source: "Modules/NetTools.qml" }
-    LazyLoader { active: Ui.databaseBrowser; source: "Modules/DatabaseBrowser.qml" }
-    LazyLoader { active: Ui.pasteHistory; source: "Modules/PasteHistoryWindow.qml" }
-    LazyLoader { active: Ui.pdfSigner; source: "Modules/PdfSigner/PdfSignerPanel.qml" }
-    LazyLoader { active: Ui.diskUsage; source: "Modules/DiskUsage/DiskUsagePanel.qml" }
-    LazyLoader { active: Ui.disks; source: "Modules/Disks/DisksWindow.qml" }
-    LazyLoader { active: Ui.files; source: "Modules/Files/FilesPanel.qml" }
-    LazyLoader { active: Ui.terminalApp; source: "Modules/Terminal/TerminalAppWindow.qml" }
-    LazyLoader { active: FilePicker.shown; source: "Modules/FilePicker/FilePickerPanel.qml" }
-    LazyLoader { active: Ui.videoTrimmer; source: "Modules/VideoTrimmer/VideoTrimmerPanel.qml" }
-    LazyLoader { active: Ui.characters; source: "Modules/Characters/CharactersPanel.qml" }
-    LazyLoader { active: Ui.irc; source: "Modules/Irc/IrcWindow.qml" }
-    LazyLoader { active: Settings.data.leftRail; source: "Modules/LeftRail/LeftRail.qml" }
-    LazyLoader { active: Ui.cloudSync; source: "Modules/Cloud/CloudPanel.qml" }
+    LazyLoader { active: (!!(Link.incoming && Link.incoming.id)) && source !== ""; source: (!!(Link.incoming && Link.incoming.id)) ? "Modules/Calls/IncomingCall.qml" : "" }
+    LazyLoader { active: (Ui.messages) && source !== ""; source: (Ui.messages) ? "Modules/Messages/MessagesWindow.qml" : "" }
+    LazyLoader { active: (Ui.devices) && source !== ""; source: (Ui.devices) ? "Modules/Devices/DevicesWindow.qml" : "" }
+    LazyLoader { active: (Ui.textEditor) && source !== ""; source: (Ui.textEditor) ? "Modules/TextEditor/TextEditorPanel.qml" : "" }
+    LazyLoader { active: (PlayQueue.shown) && source !== ""; source: (PlayQueue.shown) ? "Modules/MediaPlayer/MediaPlayerWindow.qml" : "" }
+    LazyLoader { active: (Ui.clocks) && source !== ""; source: (Ui.clocks) ? "Modules/Clocks/ClocksWindow.qml" : "" }
+    LazyLoader { active: (Ui.authenticator) && source !== ""; source: (Ui.authenticator) ? "Modules/Authenticator/AuthenticatorWindow.qml" : "" }
+    LazyLoader { active: (Ui.passwords) && source !== ""; source: (Ui.passwords) ? "Modules/Passwords/PasswordsWindow.qml" : "" }
+    LazyLoader { active: (Ui.software) && source !== ""; source: (Ui.software) ? "Modules/Software/SoftwareWindow.qml" : "" }
+    LazyLoader { active: (Ui.containers) && source !== ""; source: (Ui.containers) ? "Modules/Containers/ContainersWindow.qml" : "" }
+    LazyLoader { active: (Calibrate.kind !== "") && source !== ""; source: (Calibrate.kind !== "") ? "Modules/Calibrate/CalibrateOverlay.qml" : "" }
+    LazyLoader { active: (Ui.nearby) && source !== ""; source: (Ui.nearby) ? "Modules/Nearby/NearbyWindow.qml" : "" }
+    LazyLoader { active: (Ui.converter) && source !== ""; source: (Ui.converter) ? "Modules/Converter/ConverterWindow.qml" : "" }
+    LazyLoader { active: (Ui.tasks) && source !== ""; source: (Ui.tasks) ? "Modules/Tasks/TasksWindow.qml" : "" }
+    LazyLoader { active: (Ui.contacts) && source !== ""; source: (Ui.contacts) ? "Modules/Contacts/ContactsWindow.qml" : "" }
+    LazyLoader { active: (Ui.health) && source !== ""; source: (Ui.health) ? "Modules/Health/HealthWindow.qml" : "" }
+    LazyLoader { active: (Ui.backgroundServices) && source !== ""; source: (Ui.backgroundServices) ? "Modules/Background/BackgroundServices.qml" : "" }
+    LazyLoader { active: (QuickLook.shown) && source !== ""; source: (QuickLook.shown) ? "Modules/QuickLook/QuickLookSheet.qml" : "" }
+    LazyLoader { active: (WritingTools.shown) && source !== ""; source: (WritingTools.shown) ? "Modules/WritingTools/WritingToolsSheet.qml" : "" }
+    LazyLoader { active: (Ui.photos) && source !== ""; source: (Ui.photos) ? "Modules/Photos/PhotosWindow.qml" : "" }
+    LazyLoader { active: (Ui.translate) && source !== ""; source: (Ui.translate) ? "Modules/Translate/TranslateWindow.qml" : "" }
+    LazyLoader { active: (Ui.weather) && source !== ""; source: (Ui.weather) ? "Modules/Weather/WeatherWindow.qml" : "" }
+    LazyLoader { active: (Archive.shown) && source !== ""; source: (Archive.shown) ? "Modules/Archives/ArchivesWindow.qml" : "" }
+    LazyLoader { active: (Ui.scanner) && source !== ""; source: (Ui.scanner) ? "Modules/Scanner/ScannerPanel.qml" : "" }
+    LazyLoader { active: (Ui.kundali) && source !== ""; source: (Ui.kundali) ? "Modules/Kundali/KundaliPanel.qml" : "" }
+    LazyLoader { active: (Ui.models) && source !== ""; source: (Ui.models) ? "Modules/Models/ModelsWindow.qml" : "" }
+    LazyLoader { active: (Ui.studio) && source !== ""; source: (Ui.studio) ? "Modules/Studio/StudioWindow.qml" : "" }
+    LazyLoader { active: (Ui.dictionary) && source !== ""; source: (Ui.dictionary) ? "Modules/Dictionary.qml" : "" }
+    LazyLoader { active: (Ui.podcasts) && source !== ""; source: (Ui.podcasts) ? "Modules/MediaPlayer/PodcastWindow.qml" : "" }
+    LazyLoader { active: (Ui.teleprompter) && source !== ""; source: (Ui.teleprompter) ? "Modules/Teleprompter.qml" : "" }
+    LazyLoader { active: (Ui.netTools) && source !== ""; source: (Ui.netTools) ? "Modules/NetTools.qml" : "" }
+    LazyLoader { active: (Ui.databaseBrowser) && source !== ""; source: (Ui.databaseBrowser) ? "Modules/DatabaseBrowser.qml" : "" }
+    LazyLoader { active: (Ui.pasteHistory) && source !== ""; source: (Ui.pasteHistory) ? "Modules/PasteHistoryWindow.qml" : "" }
+    LazyLoader { active: (Ui.pdfSigner) && source !== ""; source: (Ui.pdfSigner) ? "Modules/PdfSigner/PdfSignerPanel.qml" : "" }
+    LazyLoader { active: (Ui.diskUsage) && source !== ""; source: (Ui.diskUsage) ? "Modules/DiskUsage/DiskUsagePanel.qml" : "" }
+    LazyLoader { active: (Ui.disks) && source !== ""; source: (Ui.disks) ? "Modules/Disks/DisksWindow.qml" : "" }
+    LazyLoader { active: (Ui.files) && source !== ""; source: (Ui.files) ? "Modules/Files/FilesPanel.qml" : "" }
+    LazyLoader { active: (Ui.terminalApp) && source !== ""; source: (Ui.terminalApp) ? "Modules/Terminal/TerminalAppWindow.qml" : "" }
+    LazyLoader { active: (FilePicker.shown) && source !== ""; source: (FilePicker.shown) ? "Modules/FilePicker/FilePickerPanel.qml" : "" }
+    LazyLoader { active: (Ui.videoTrimmer) && source !== ""; source: (Ui.videoTrimmer) ? "Modules/VideoTrimmer/VideoTrimmerPanel.qml" : "" }
+    LazyLoader { active: (Ui.characters) && source !== ""; source: (Ui.characters) ? "Modules/Characters/CharactersPanel.qml" : "" }
+    LazyLoader { active: (Ui.irc) && source !== ""; source: (Ui.irc) ? "Modules/Irc/IrcWindow.qml" : "" }
+    LazyLoader { active: (Settings.data.leftRail) && source !== ""; source: (Settings.data.leftRail) ? "Modules/LeftRail/LeftRail.qml" : "" }
+    LazyLoader { active: (Ui.cloudSync) && source !== ""; source: (Ui.cloudSync) ? "Modules/Cloud/CloudPanel.qml" : "" }
     ModemDialog {}
-    LazyLoader { active: Share.file !== ""; source: "Modules/Share/ShareSheet.qml" }
-    LazyLoader { active: TvCast.file !== ""; source: "Modules/TvCast/TvPicker.qml" }
+    LazyLoader { active: (Share.file !== "") && source !== ""; source: (Share.file !== "") ? "Modules/Share/ShareSheet.qml" : "" }
+    LazyLoader { active: (TvCast.file !== "") && source !== ""; source: (TvCast.file !== "") ? "Modules/TvCast/TvPicker.qml" : "" }
     LockScreen { id: lockScreen }
     ChronoaSurface { id: chronoa }
     // the screen being worked on: the control centre opens there

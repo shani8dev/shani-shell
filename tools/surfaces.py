@@ -25,7 +25,7 @@ SHELL = ROOT / "shani" / "shell.qml"
 CATALOG = ROOT / "dev" / "surfaces.tsv"
 
 LAZY = re.compile(r'LazyLoader\s*\{\s*(?:id:\s*\w+;\s*)?active:\s*(.+?);\s*'
-                  r'(?:source:\s*"Modules/(?:[\w]+/)*(\w+)\.qml"|(\w+)\s*\{\s*\})')
+                  r'(?:source:\s*(?:\([^;]*\)\s*\?\s*)?"Modules/(?:[\w]+/)*(\w+)\.qml"(?:\s*:\s*"")?|(\w+)\s*\{\s*\})')
 VARIANTS = re.compile(r'Variants\s*\{\s*model:[^;]+;\s*(\w+)\s*\{\s*\}')
 # one per screen, made only where it applies:
 #   Variants { model: ...; LazyLoader { ... active: <gate>  Type { modelData: ... } } }
@@ -42,7 +42,12 @@ def surfaces():
     src = SHELL.read_text()
     out = {}
     for m in LAZY.finditer(src):
-        out[m.group(2) or m.group(3)] = m.group(1).strip()
+        gate = m.group(1).strip()
+        if gate.endswith(' && source !== ""'):          # a loader that names its file only when wanted
+            gate = gate[:-len(' && source !== ""')].strip()
+            if gate.startswith("(") and gate.endswith(")"):
+                gate = gate[1:-1].strip()
+        out[m.group(2) or m.group(3)] = gate
     for m in VARIANTS.finditer(src):
         out.setdefault(m.group(1), "per screen")
     for m in VARIANTS_LAZY.finditer(src):

@@ -67,7 +67,7 @@ def test_every_apps_state_key_is_exposed_by_state():
 
 def test_lazyloader_sources_exist():
     """Every LazyLoader source path must point at a real QML file."""
-    sources = re.findall(r'LazyLoader\s*\{[^}]*?source:\s*"([^"]+)"', SHELL, re.S)
+    sources = re.findall(r'LazyLoader\s*\{[^}]*?source:\s*(?:\([^;]*?\)\s*\?\s*)?"([^"]+)"', SHELL, re.S)
     assert sources, "no LazyLoader sources found — parsing broke"
     missing = sorted({s for s in sources if not (ROOT / "shani" / s).is_file()})
     assert not missing, f"LazyLoader sources that do not exist: {missing}"
