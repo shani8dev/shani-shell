@@ -16,7 +16,7 @@ ipc paintSave $P/fill.png
 waitfor "d['paintSaved'] == '$P/fill.png'" 6
 [ "$(px $P/fill.png 150 80)" = "0,0,255" ] && [ "$(size $P/fill.png)" = 200x100 ] \
     && result paint-fill-and-save PASS || result paint-fill-and-save FAIL "$(px $P/fill.png 150 80) $(size $P/fill.png)"
-ipc paintStroke pen '[{"x":20,"y":50},{"x":180,"y":50}]' "#ff0000" 10
+ipc paintStroke pen "20:50/180:50" "#ff0000" 10
 ipc paintSave $P/line.png; sleep 0.8
 [ "$(px $P/line.png 100 50)" = "255,0,0" ] && [ "$(px $P/line.png 100 10)" = "0,0,255" ] \
     && result paint-pen-stroke PASS || result paint-pen-stroke FAIL "on $(px $P/line.png 100 50) off $(px $P/line.png 100 10)"

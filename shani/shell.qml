@@ -431,7 +431,10 @@ ShellRoot {
         function paintNew(w: int, h: int) { Paint.newPicture(w, h); }
         function paintOpen(path: string) { Paint.open(path); }
         function paintClose() { Ui.paint = false; }
-        function paintStroke(tool: string, points: string, colour: string, size: int) { Paint.strokeRequested(tool, JSON.parse(points), colour, size); }
+        // points as "x:y/x:y/..." (qs ipc splits an argument at its commas, so not JSON)
+        function paintStroke(tool: string, points: string, colour: string, size: int) {
+            Paint.strokeRequested(tool, points.split("/").map(p => ({ x: Number(p.split(":")[0]), y: Number(p.split(":")[1]) })), colour, size);
+        }
         function paintFill(x: int, y: int, colour: string) { Paint.fillRequested(x, y, colour); }
         function paintText(x: int, y: int, text: string, colour: string, size: int) { Paint.textRequested(x, y, text, colour, size); }
         function paintCrop(x: int, y: int, w: int, h: int) { Paint.cropRequested(x, y, w, h); }

@@ -46,6 +46,12 @@ ipc settingsAt network "Mobile data"; sleep 1.5; shot modem-settings 0.3
 ipc ussdReply 2
 retry 5 asked '{"ussd_reply":"2"}' && result modem-ussd-answer-sent PASS || result modem-ussd-answer-sent FAIL "$(tail -2 /tmp/modem-answers)"
 ipc closeAll
-# the parts after this one find the usual nmcli again (this shell keeps
-# /tmp/fake-bin first in its PATH; network-zone puts its own in /usr/local/bin)
+# leave the session as it was found: the usual nmcli, and a shell without this
+# part's PATH - Settings > Network read its lists through the modem stand-in and
+# keeps them, so network-zone found no saved network to mark as home
 rm -f /tmp/fake-bin/nmcli
+qpid=$(pgrep -o -x qs)
+[ -n "$qpid" ] && stopshell "$qpid"
+QS_ICON_THEME=$QS_ICON_THEME QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 qs -p /work/shani >>/work/out/logs/qs.log 2>&1 &
+retry 30 st >/dev/null 2>&1
+waitfor "d.get('settingsLoaded') == True" 15 || true

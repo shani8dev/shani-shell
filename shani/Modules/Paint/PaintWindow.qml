@@ -28,17 +28,54 @@ AppWindow {
     function ctx() { return board.getContext("2d"); }
     // the canvas has no context until it is on screen (and none for a moment
     // after its size changes): work waits for it
+    // ... and while a picture is being put back (undo, crop, a turn): that loads
+    // an image first, and what was asked after must not run before it lands
     property var queue: []
+    property int busy: 0
     function later(f) {
-        if (board.available) Qt.callLater(f);
+        if (board.available && win.busy === 0) Qt.callLater(f);
         else win.queue = win.queue.concat([f]);
     }
     function flush() {
+        if (!board.available || win.busy > 0) return;
         const q = win.queue;
         win.queue = [];
         for (const f of q) Qt.callLater(f);
     }
-    function snapshot() { return ctx().getImageData(0, 0, Paint.width, Paint.height); }
+    // a picture as it is now: a PNG data URL with its size. (This canvas's
+    // ImageData does not carry pixels back through putImageData here; an
+    // image drawn with drawImage does.)
+    function snapshot() { return { url: board.toDataURL("image/png"), w: Paint.width, h: Paint.height }; }
+    property var drawing: ({})            // data URL -> what to draw once it has loaded
+    // the canvas at size w x h, then draw(ctx, url) once the snapshot's image is loaded
+    function fromSnapshot(snap, w, h, draw) {
+        win.busy++;
+        Paint.width = w; Paint.height = h;
+        board.width = w; board.height = h;
+        const d = Object.assign({}, win.drawing); d[snap.url] = draw; win.drawing = d;
+        Qt.callLater(() => {
+            board.loadImage(snap.url);
+            if (board.isImageLoaded(snap.url)) win.imagesLoaded();
+        });
+    }
+    function imagesLoaded() {
+        for (const url of Object.keys(win.drawing)) {
+            if (!board.isImageLoaded(url)) continue;
+            const draw = win.drawing[url];
+            const d = Object.assign({}, win.drawing); delete d[url]; win.drawing = d;
+            const c = win.ctx();
+            c.save();
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+            c.clearRect(0, 0, Paint.width, Paint.height);
+            draw(c, url);
+            c.restore();
+            board.unloadImage(url);
+            win.shown_();
+            win.busy--;
+        }
+        win.flush();
+    }
     function remember() {
         const u = win.undo.concat([win.snapshot()]);
         win.undo = u.length > win.keep ? u.slice(u.length - win.keep) : u;
@@ -47,17 +84,6 @@ AppWindow {
         Paint.dirty = true;
     }
     function shown_() { board.markDirty(Qt.rect(0, 0, Paint.width, Paint.height)); }
-    // a new size clears the canvas: what to put back once it has its new size
-    function resizeTo(w, h, data, dx, dy) {
-        Paint.width = w; Paint.height = h;
-        board.width = w; board.height = h;
-        win.later(() => {
-            const c = win.ctx();
-            c.clearRect(0, 0, w, h);
-            if (data) c.putImageData(data, dx || 0, dy || 0);
-            win.shown_();
-        });
-    }
 
     // ---- the commands -----------------------------------------------------------
     Connections {
@@ -87,7 +113,7 @@ AppWindow {
         const x0 = Math.max(0, Math.min(x, Paint.width - 1)), y0 = Math.max(0, Math.min(y, Paint.height - 1));
         const cw = Math.max(1, Math.min(w, Paint.width - x0)), ch = Math.max(1, Math.min(h, Paint.height - y0));
         win.remember();
-        win.resizeTo(cw, ch, win.ctx().getImageData(x0, y0, cw, ch), 0, 0);
+        win.fromSnapshot(win.snapshot(), cw, ch, (c, url) => c.drawImage(url, x0, y0, cw, ch, 0, 0, cw, ch));
     }
     function saveNow(path) {
         const ok = board.save(path);
@@ -173,83 +199,75 @@ AppWindow {
         c.restore();
     }
     // the region of like colour around (x, y), filled - scanlines, a tolerance
-    // of 32 per channel so an anti-aliased edge stops it
+    // of 32 per channel so an anti-aliased edge stops it. The pixels are only
+    // read (a canvas's ImageData does not carry writes back here); the region is
+    // painted as the runs of each line
     function flood(x, y, colour) {
         const W = Paint.width, H = Paint.height;
         x = Math.floor(x); y = Math.floor(y);
         if (x < 0 || y < 0 || x >= W || y >= H) return;
-        const c = win.ctx(), img = c.getImageData(0, 0, W, H), d = img.data;
+        const c = win.ctx(), d = c.getImageData(0, 0, W, H).data;
         const col = Qt.color(colour);
         const fr = Math.round(col.r * 255), fg = Math.round(col.g * 255), fb = Math.round(col.b * 255);
         const at = (y * W + x) * 4, tr = d[at], tg = d[at + 1], tb = d[at + 2], ta = d[at + 3];
         if (Math.abs(tr - fr) < 2 && Math.abs(tg - fg) < 2 && Math.abs(tb - fb) < 2 && ta === 255) return;
         const tol = 32;
-        const like = i => Math.abs(d[i] - tr) <= tol && Math.abs(d[i + 1] - tg) <= tol && Math.abs(d[i + 2] - tb) <= tol && Math.abs(d[i + 3] - ta) <= tol;
         const done = new Uint8Array(W * H);
+        const like = (px, py) => {
+            const k = py * W + px;
+            if (done[k]) return false;
+            const i = k * 4;
+            return Math.abs(d[i] - tr) <= tol && Math.abs(d[i + 1] - tg) <= tol && Math.abs(d[i + 2] - tb) <= tol && Math.abs(d[i + 3] - ta) <= tol;
+        };
+        const runs = [];
         const stack = [x, y];
         while (stack.length) {
             const sy = stack.pop(), sx = stack.pop();
-            let lx = sx;
-            while (lx >= 0 && !done[sy * W + lx] && like((sy * W + lx) * 4)) lx--;
-            lx++;
-            let up = false, down = false;
-            for (let px = lx; px < W && !done[sy * W + px] && like((sy * W + px) * 4); px++) {
-                const i = (sy * W + px) * 4;
-                d[i] = fr; d[i + 1] = fg; d[i + 2] = fb; d[i + 3] = 255;
-                done[sy * W + px] = 1;
-                if (sy > 0) { const a = like(((sy - 1) * W + px) * 4) && !done[(sy - 1) * W + px]; if (a && !up) { stack.push(px, sy - 1); up = true; } else if (!a) up = false; }
-                if (sy < H - 1) { const b = like(((sy + 1) * W + px) * 4) && !done[(sy + 1) * W + px]; if (b && !down) { stack.push(px, sy + 1); down = true; } else if (!b) down = false; }
+            if (!like(sx, sy)) continue;
+            let lx = sx, rx = sx;
+            while (lx > 0 && like(lx - 1, sy)) lx--;
+            while (rx < W - 1 && like(rx + 1, sy)) rx++;
+            for (let px = lx; px <= rx; px++) done[sy * W + px] = 1;
+            runs.push([lx, sy, rx - lx + 1]);
+            for (const ny of [sy - 1, sy + 1]) {
+                if (ny < 0 || ny >= H) continue;
+                let inside = false;
+                for (let px = lx; px <= rx; px++) {
+                    const ok = like(px, ny);
+                    if (ok && !inside) stack.push(px, ny);
+                    inside = ok;
+                }
             }
         }
-        c.putImageData(img, 0, 0);
+        c.save();
+        c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+        c.fillStyle = Qt.rgba(fr / 255, fg / 255, fb / 255, 1);
+        for (const r of runs) c.fillRect(r[0], r[1], r[2], 1);
+        c.restore();
     }
-    // a quarter turn and/or a mirror, through a scratch canvas that holds the old picture
+    // a quarter turn and/or a mirror of the picture as it is
     function transformed(q, flipH, flipV) {
         const W = Paint.width, H = Paint.height;
-        const src = win.snapshot();
-        scratch.width = W; scratch.height = H;
         const nw = q % 2 ? H : W, nh = q % 2 ? W : H;
-        win.later(() => {
-            const s = scratch.getContext("2d");
-            s.putImageData(src, 0, 0);
-            Paint.width = nw; Paint.height = nh; board.width = nw; board.height = nh;
-            win.later(() => {
-                const c = win.ctx();
-                c.save();
-                c.setTransform(1, 0, 0, 1, 0, 0);
-                c.clearRect(0, 0, nw, nh);
-                c.translate(nw / 2, nh / 2);
-                c.rotate(q * Math.PI / 2);
-                c.scale(flipH ? -1 : 1, flipV ? -1 : 1);
-                c.drawImage(scratch, -W / 2, -H / 2);
-                c.restore();
-                win.shown_();
-            });
+        win.fromSnapshot(win.snapshot(), nw, nh, (c, url) => {
+            c.translate(nw / 2, nh / 2);
+            c.rotate(q * Math.PI / 2);
+            c.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+            c.drawImage(url, -W / 2, -H / 2);
         });
     }
     function scaledTo(nw, nh) {
-        const W = Paint.width, H = Paint.height, src = win.snapshot();
-        scratch.width = W; scratch.height = H;
-        win.later(() => {
-            scratch.getContext("2d").putImageData(src, 0, 0);
-            Paint.width = nw; Paint.height = nh; board.width = nw; board.height = nh;
-            win.later(() => {
-                const c = win.ctx();
-                c.clearRect(0, 0, nw, nh);
-                c.drawImage(scratch, 0, 0, W, H, 0, 0, nw, nh);
-                win.shown_();
-            });
-        });
+        const W = Paint.width, H = Paint.height;
+        win.fromSnapshot(win.snapshot(), nw, nh, (c, url) => c.drawImage(url, 0, 0, W, H, 0, 0, nw, nh));
     }
     function step(back) {
         const from = back ? win.undo : win.redo;
         if (!from.length) return;
         const to = (back ? win.redo : win.undo).concat([win.snapshot()]);
-        const data = from[from.length - 1];
+        const snap = from[from.length - 1];
         if (back) { win.undo = from.slice(0, -1); win.redo = to; } else { win.redo = from.slice(0, -1); win.undo = to; }
         Paint.undoCount = win.undo.length; Paint.redoCount = win.redo.length; Paint.dirty = true;
-        if (data.width !== Paint.width || data.height !== Paint.height) win.resizeTo(data.width, data.height, data, 0, 0);
-        else { win.ctx().putImageData(data, 0, 0); win.shown_(); }
+        win.fromSnapshot(snap, snap.w, snap.h, (c, url) => c.drawImage(url, 0, 0));
     }
 
     // ---- the window ---------------------------------------------------------------
@@ -400,8 +418,9 @@ AppWindow {
                         width: 1; height: 1
                         transformOrigin: Item.TopLeft
                         scale: win.shown
-                        renderStrategy: Canvas.Cooperative
-                        onImageLoaded: win.drawLoaded()
+                        // Immediate (the default): drawing happens at once, so a save that follows sees it
+                        renderStrategy: Canvas.Immediate
+                        onImageLoaded: { win.drawLoaded(); win.imagesLoaded(); }
                         onAvailableChanged: if (available) win.flush()
                         Accessible.role: Accessible.Graphic
                         Accessible.name: Tr.t("The picture, %1 by %2").arg(Paint.width).arg(Paint.height)
@@ -425,6 +444,8 @@ AppWindow {
                         }
                     }
                     MouseArea {
+                        // drawing is a pointer's (the tools, the shortcuts and the menus are keys')
+                        objectName: "nav:pointer"
                         anchors.fill: parent
                         cursorShape: Paint.tool === "fill" ? Qt.PointingHandCursor : Paint.tool === "text" ? Qt.IBeamCursor : Qt.CrossCursor
                         function at(m) { return { x: m.x / win.shown, y: m.y / win.shown }; }
@@ -466,8 +487,6 @@ AppWindow {
                 }
             }
         }
-        // a scratch canvas: the old picture while a turn, a flip or a resize draws the new one
-        Canvas { id: scratch; visible: false; width: 1; height: 1 }
 
         Text {
             Layout.fillWidth: true
