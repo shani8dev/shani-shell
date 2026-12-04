@@ -4,7 +4,7 @@
 
 **The desktop of Shani OS — Chronoa, and everything else a desktop needs.**
 
-Sign in without typing, find anything from one launcher, 52 apps of its own, your phone built in,
+Sign in without typing, find anything from one launcher, 63 apps of its own, your phone built in,
 a desktop you can drive by keyboard, touch or game controller — and an assistant that asks before it acts.
 Built on [niri](https://github.com/YaLTeR/niri) and [Quickshell](https://quickshell.org).
 
@@ -17,7 +17,9 @@ Built on [niri](https://github.com/YaLTeR/niri) and [Quickshell](https://quicksh
 ## A tour
 
 Everything here was recorded or photographed in a real session of the shell — the test suite's own
-nested niri, the same one that runs the 800+ checks.
+nested niri, the same one that runs the 1800+ checks. Where a clip needs a service the session
+cannot reach, it says so: the Island clip answers from the suite's stand-in for Chronoa, and the
+Maps shots draw a local test map.
 
 <table>
 <tr>
@@ -55,7 +57,7 @@ copy, search, translate, scan a QR code.
 <td valign="top">
 
 **Your language.** The screen keyboard in Marathi (a vowel after a consonant becomes its sign), any of
-xkb's 598 layouts, handwriting in English, Hindi and Marathi.
+about 600 xkb layouts, handwriting in English, Hindi and Marathi.
 
 <img src="docs/demos/osk.gif" alt="Typing Marathi on the screen keyboard">
 </td>
@@ -160,14 +162,19 @@ Each of these is a real screen of the shell — the gaps the clips above leave.
 <tr>
 <td align="center"><img src="docs/more/battery.jpg" alt="Battery health"><br><b>Battery health</b> — wear, charge history, what drains it</td>
 <td align="center"><img src="docs/more/controllers.jpg" alt="Game controller settings"><br><b>Game controllers</b> — what a pad plays as; the guide button opens Quick Settings over a game (InputPlumber)</td>
-<td align="center"><img src="docs/more/ups.jpg" alt="A UPS in Settings"><br><b>A UPS</b> — a power cut said the moment it happens</td>
+<td align="center"><img src="docs/more/ups.jpg" alt="A UPS in Settings"><br><b>A UPS</b> — a power cut said within a minute it happens</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/more/bluetooth.jpg" alt="A Bluetooth device's menu in the sidebar"><br><b>Bluetooth devices</b> — rename, trust, block, let a keyboard wake the computer; what each device can do</td>
+<td align="center"><img src="docs/more/mobile.jpg" alt="Mobile data in Settings with the network type and a USSD menu"><br><b>Mobile data</b> — 2G to 5G at a glance, the network type, USSD codes like *123#, a blocked SIM's PUK</td>
+<td></td>
 </tr>
 </table>
 
 ## What makes it different
 
 - **A complete desktop, not a bar.** Sign-in and lock screens, first setup, Quick Settings, notifications,
-  a launcher, a file manager, 52 apps and Settings — one look, one set of keys.
+  a launcher, a file manager, 63 apps and Settings — one look, one set of keys.
 - **Click, don't type.** Settings are picked from choices — your city, a DNS that blocks ads, a
   shortcut you press — never values you would have to know.
 - **For everyone.** A screen reader names every control (checked through AT-SPI); large text, high
@@ -206,7 +213,9 @@ Each of these is a real screen of the shell — the gaps the clips above leave.
 
 Also: Contacts, Disks, Models, Studio, Remote Hosts, Mail, Feeds, Text Editor, Calendar, Notes, Tasks,
 Translate, Kundali, Camera, Voice Recorder, Screenshot, Screen Recorder, Color Picker, Magnifier,
-Live Captions, Characters, Fonts, Disk Usage, Logs, Document Scanner,
+Live Captions, Characters, Fonts, Disk Usage, Logs, Document Scanner, Lens, Dictionary,
+Podcasts, Teleprompter, Network Tools, Database Browser, Paste History, Background, Backup,
+IRC, Cloud Sync, Health, Calls, Messages, Devices, Services,
 Authenticator, PDF Signer, Video Trimmer, Converter, Nearby Share, Screen Ruler,
 Passwords and Keys (with its password generator), Software, Containers and a Tour.
 Startup apps and automations are Settings pages; Media Player also controls other
@@ -234,7 +243,7 @@ The Tour app shows every shortcut.
   calls — are tested against stand-ins only; two (casting to a TV, drives) have no
   check yet. [docs/GAPS.md](docs/GAPS.md) lists every one.
 - **Translations are partial**: Marathi and Hindi are translated for the shell's main surfaces
-  (about 1525 of 3699 strings; the newer app windows and settings still show in English); German,
+  (about 1620 of 7560 strings; the newer app windows and settings still show in English); German,
   Spanish and French cover first setup only.
 - **What niri cannot give yet**: remote desktop through the portal, colour management, always on top,
   sticky/slow keys in the compositor.
@@ -242,7 +251,7 @@ The Tour app shows every shortcut.
 
 ## Try it
 
-- **On ShaniOS** it is the desktop of the niri edition — nothing to install.
+- **On Shani OS** it is the desktop of the niri edition — nothing to install.
 - **On Arch:** add the `[shani]` repository (`https://repo.shani.dev/$arch`, with `shani-keyring` —
   see [shani-repo](https://github.com/shani8dev/shani-repo)), then `pacman -S shani-shell shani-desktop-niri`. Chronoa (`shani-chronoa`) is optional: the desktop works without it, and the bar shows it offline.
 - **Without installing anything:** `sh dev/check.sh demo` records every clip above in a container, and
@@ -255,15 +264,15 @@ The Tour app shows every shortcut.
 |---|---|
 | **Island** | Chronoa's mascot (its own art, over `org.shani.Chronoa.Mascot`) in the bar; grows to show the tool step in progress; opens into an **Approve / Deny card** when Chronoa asks; click the line to ask a question; right-click for Lens |
 | **Bar** | launcher, niri workspaces, focused window, now playing, ↓/↑ net speed, cpu/mem, recording + mic/camera/**screen-sharing** privacy dots, tray, status cluster with the input method, notifications, clock with an update dot |
-| **Sidebar** | Raven-style: power row, volume/brightness, ~20 quick tiles (Wi-Fi, Bluetooth, airplane, hotspot, VPN, DND, caffeine, power mode, night light, dark style, mic, camera kill switch, screen record, screenshot, color picker, Lens, auto-rotate, flashlight, keyboard, clipboard, Chronoa) — each only where it can work — with Wi-Fi/Bluetooth/VPN/audio lists, calendar, media card, notification history grouped by app with inline reply and **Ask Chronoa**, per-app volume mixer, display scale + mirroring, removable drives (mount / eject), ShaniOS update status (shani-deploy) |
+| **Sidebar** | Raven-style: power row, volume/brightness, about 40 quick tiles (Wi-Fi, Bluetooth, airplane, hotspot, VPN, DND, caffeine, power mode, night light, dark style, mic, camera kill switch, screen record, screenshot, color picker, Lens, auto-rotate, flashlight, keyboard, clipboard, Chronoa) — each only where it can work — with Wi-Fi/Bluetooth/VPN/audio lists, calendar, media card, notification history grouped by app with inline reply and **Ask Chronoa**, per-app volume mixer, display scale + mirroring, removable drives (mount / eject), ShaniOS update status (shani-deploy) |
 | **Dock** | Latte-style: parabolic zoom, launch bounce, window indicators, pins |
 | **Launcher** | full screen. Empty: frequent apps, recent files, the app grid with category chips. Typing: one ranked list — apps (with their actions), open **windows**, **actions** (a command palette: dark style, DND, lock, Lens, wifi …), **files** (recent + home search via fd/find), calculator, emoji, clipboard, web — with **Chronoa** on the right, one keystroke away (Ctrl+Enter, about the selected file too). Prefixes `= : c > ?` still work |
 | **Files** | the file manager, in the shell: the places on the left (Home, Documents, Downloads, Pictures, Videos, plugged-in drives), the folder as a grid of tiles or a list of rows, a search box, a preview of what is chosen. Click to choose, Ctrl-click for more, Shift-click for a range, Enter to open, F2 to rename, Delete to the **trash** (the desktop trash, so it can be put back). The folder is watched (inotify), so a file made or removed elsewhere shows up at once. The **chooser** it offers replaces the portal's native dialog — that one held the whole shell while D-Bus waited |
 | **Lens** | select part of the screen: its text (Tesseract, offline), QR/barcodes (zbar), copy/search/translate — or ask Chronoa, which *sees* it through its `look_at_image` skill |
 | **Ring** | a pie menu at the pointer (Mod+X): Chronoa, Lens, screenshot, media, window, workspaces, apps, power; sub-rings on dwell |
 | **Alt+Tab** | every window, most recent first, the previous one preselected; releasing Alt switches |
-| **Screen keyboard** | the shell's own, typing through niri's virtual-keyboard protocol: hand-made English and **मराठी** (smart matras: क + आ = का), plus **any of xkb's 598 layouts** (45 Indian — Marathi, Hindi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Odia, Gurmukhi, Sanskrit …; Cyrillic, Arabic, Greek, Hebrew, Thai …) generated from the system's own xkb data by `bridge/osk-layout.py`, chosen in settings; never steals focus, never fights the input method |
-| **Input methods** | fcitx5 (English + Hindi phonetic by default, 179 m17n tables); the active one in the bar (हि), switched from the sidebar |
+| **Screen keyboard** | the shell's own, typing through niri's virtual-keyboard protocol: hand-made English and **मराठी** (smart matras: क + आ = का), plus **any of xkb's layouts** — about 600 (over 40 Indian — Marathi, Hindi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Odia, Gurmukhi, Sanskrit …; Cyrillic, Arabic, Greek, Hebrew, Thai …) generated from the system's own xkb data by `bridge/osk-layout.py`, chosen in settings; never steals focus, never fights the input method |
+| **Input methods** | fcitx5 (English + Hindi phonetic by default, plus the m17n tables); the active one in the bar (हि), switched from the sidebar |
 | **Window menu** | click the focused window's title: the app's own menus (File, Edit …), then close, fullscreen, float, maximize, center, move to a workspace, ask Chronoa about it |
 | **Global menu** | the focused app's menus inline in the bar, macOS style: read over D-Bus from Qt, GTK and XWayland apps that register with the shell's registrar, or from the accessibility tree as a fallback; native Wayland Qt 6 and Chromium need XWayland |
 | **Window layouts** | Super+Z (or hold the bar's maximise button) for the layout palette; Super+Alt+Arrow snaps to an edge; arrange all windows, Ctrl+Z to undo |
@@ -368,7 +377,7 @@ screenshots in `out/shots`, renders in `out/renders`. `admin` and `setup-polkit`
 `../shani-pkgbuilds/shani-desktop-niri` (or `$SHANI_DESKTOP_NIRI`).
 Three checks guard the whole shell, not one feature:
 - **idle-cost** — 30 s with nothing happening: the programs the shell starts
-  (strace on its execve calls, hence SYS_PTRACE; budget 12/min, today 2–4), its
+  (strace on its execve calls, hence SYS_PTRACE; budget 12/min), its
   CPU (budget 15 ms/s) and memory. A new always-on poller fails here, by name.
 - **a11y-\*** — shani-testbed's AT-SPI client (mounted at /testbed) lints the
   bar, control centre, launcher, every Settings category and Chronoa: every

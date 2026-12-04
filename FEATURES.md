@@ -1,11 +1,11 @@
-# The ShaniOS desktop — features
+# The Shani OS desktop — features
 
 **A desktop where everything is a click or a glance away.** Sign in by looking at
 the camera. Find anything by typing a few letters. Change any setting by picking
 from choices — never by typing values you'd have to know. And when you're not
-using it, it costs almost nothing.
+using it, it stays quiet: its tests hold it to a strict idle budget.
 
-![The ShaniOS desktop](docs/showcase-desktop.jpg)
+![The Shani OS desktop](docs/showcase-desktop.jpg)
 
 Built on the [niri](https://github.com/YaLTeR/niri) scrolling compositor and
 [Quickshell](https://quickshell.org). Every feature below is in the shell today.
@@ -353,7 +353,7 @@ in that nested session - not yet on an installed image - is listed in
 ## Type however suits you
 
 - **On-screen keyboard** in English, **Marathi** with smart matras, and **any of
-  598 keyboard layouts** — including 45 Indian ones.
+  about 600 keyboard layouts** — over 40 of them Indian.
 - **A globe key** to switch languages, the way phone keyboards do.
 - **Handwriting** — write on ruled lines with a pen, finger or mouse; scribble over
   a word to rub it out; it's read **on your computer** (English, Hindi, Marathi)
@@ -409,7 +409,17 @@ in that nested session - not yet on an installed image - is listed in
 - **Share sheet** for any file — to your phone, a Bluetooth device, nearby devices
   with LocalSend, a folder opened to this network as a QR link, email, or the clipboard.
   The QR link's Stop control lives in Files; sharing a folder asks for it explicitly.
-- **Cast your screen** to a TV or Chromecast.
+- **Cast your screen** to a TV or Chromecast (Miracast and Chromecast mirroring).
+- **Play on a TV** — send a video, a song or a picture from the Media Player or a
+  file's Share menu to a smart TV, a sound bar or a set-top box (DLNA) or a
+  Chromecast. The TV plays the file itself, not a copy of your screen; the media
+  card, the media keys and the lock screen pause, seek and turn it up.
+- **Phones play on this computer** — turn it on in Settings › Sharing and a
+  phone's cast or "play to" button lists this computer like a TV. What it sends
+  opens in the Media Player (pictures in the Viewer), and the phone's controls
+  reach it; you say yes to each new phone.
+- **Share your media with TVs** — TVs and game consoles browse and play your
+  Videos, Music and Pictures folders (DLNA media server).
 - **Call recording** for any call app, mixing your microphone and the other side —
   with a reminder to tell them.
 - **Sound effects** — an equaliser with presets, bass boost, **headphone correction**
@@ -458,7 +468,7 @@ in that nested session - not yet on an installed image - is listed in
   controller is lent to the desktop, the game sees no press until you close it.
 - **Lights** — a controller's light bar or a handheld's stick lights: a colour and a
   brightness, from the kernel's own LED class (no OpenRGB).
-- **A UPS** (NUT) — a power cut is said the moment the UPS takes over, with its
+- **A UPS** (NUT) — a power cut is said within a minute of the UPS taking over, with its
   charge and minutes left; power coming back too; a low UPS battery is
   critical. Settings › Power shows it.
 - **Drawing tablets** — draw on one screen, the screen you're working on, or left-handed.
@@ -503,7 +513,7 @@ in that nested session - not yet on an installed image - is listed in
   while it can be seen: it pauses under windows, when locked or dimmed, and on
   battery unless you allow it (Settings › Personalisation).
 - **Light and dark** that follow the time of day.
-- **First setup in six short steps**, in six languages, with a screen keyboard and
+- **First setup in seven short steps**, in six languages, with a screen keyboard and
   accessibility options from the first screen. The network step joins the first
   open network in range on its own; secured networks still ask for a password.
   The last step shows your new avatar and counts down into the session.
@@ -513,7 +523,7 @@ in that nested session - not yet on an installed image - is listed in
 
 - **Earlier versions of your files** from daily snapshots, and **backups to another
   drive** — restored from the sidebar or Settings.
-- **ShaniOS updates** shown in Quick Settings, with a reboot nudge when one is ready.
+- **Shani OS updates** shown in Quick Settings, with a reboot nudge when one is ready.
 - **Parental controls** — apps a child shouldn't use stay out of their launcher and
   dock.
 - **Privacy tidying** — empty old trash automatically, clear or switch off recent
