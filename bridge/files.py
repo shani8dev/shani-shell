@@ -536,7 +536,8 @@ def watch(path, hidden=False, sort_key="name", desc=False, filters=()):
                 "total": 0,
             }
 
-    emit({"kind": "list", **snapshot()})
+    first = snapshot()
+    emit({"kind": "list", **first})
     if path.startswith(SEARCH) or path.startswith(KIND):
         # answered once: the shell asks again when the words change. Sleeping
         # forever here leaked a thread/process on every reopen of a search.
@@ -555,11 +556,26 @@ def watch(path, hidden=False, sort_key="name", desc=False, filters=()):
     if fd is None:
         poll_watch(path, hidden, sort_key, desc, filters, emit)
         return 0
+    # Changes come in bursts (a download writes thousands of times): after the
+    # first, wait a moment and take what else arrived, then list once - and say
+    # nothing when the listing is the same. One listing per write was hundreds
+    # a second (measured: 964 in 2 s for one file being written), each landing
+    # on the shell's GUI thread. Block between bursts: a 5 s timeout used to end
+    # the watch, and changes after a quiet spell were never shown.
+    import time
+
+    last = first
     try:
         while True:
-            if not read_inotify(fd):
+            if not read_inotify(fd, None):
                 break
-            emit({"kind": "list", **snapshot()})
+            time.sleep(0.25)
+            while read_inotify(fd, 0):
+                pass
+            now = snapshot()
+            if now != last:
+                last = now
+                emit({"kind": "list", **now})
     finally:
         os.close(fd)
     return 0
@@ -612,12 +628,13 @@ def inotify_fd(path):
         return None
 
 
-def read_inotify(fd):
-    """True when something happened (the buffer is drained)."""
+def read_inotify(fd, timeout=5.0):
+    """True when something happened (the buffer is drained); timeout None
+    waits for as long as it takes, 0 only looks."""
     import select
 
     try:
-        ready, _, _ = select.select([fd], [], [], 5.0)
+        ready, _, _ = select.select([fd], [], [], timeout)
     except (OSError, ValueError):
         return False
     if not ready:
@@ -1140,10 +1157,11 @@ def thumbs(size_name, paths, out=sys.stdout):
         size_name = "normal"
     ths = _thumbnailers()
     for p in paths:
+        # a line for each path, "" when there is none: the shell then knows not
+        # to ask again for it on the next listing of the folder
         t = thumb_for(p, size_name, ths)
-        if t:
-            out.write(json.dumps({"path": p, "thumb": t}) + "\n")
-            out.flush()
+        out.write(json.dumps({"path": p, "thumb": t or ""}) + "\n")
+        out.flush()
     return 0
 
 

@@ -351,6 +351,7 @@ AppWindow {
                     Accessible.name: Tr.t("Colour %1").arg(modelData)
                     Accessible.checked: Qt.colorEqual(Paint.colour, modelData)
                     Accessible.onPressAction: Paint.colour = modelData
+                    Accessible.onToggleAction: Paint.colour = modelData
                     MouseArea { anchors.fill: parent; onClicked: Paint.colour = parent.modelData }
                     KeyFocus { onActivated: Paint.colour = parent.modelData }
                 }
@@ -404,14 +405,13 @@ AppWindow {
                     y: Math.max(12, (flick.contentHeight - height) / 2)
                     width: Paint.width * win.shown
                     height: Paint.height * win.shown
-                    Grid {
+                    // the see-through checks: one tiled 24 px picture (it was up to
+                    // 20,000 squares, made again at every zoom step)
+                    Image {
                         anchors.fill: parent
-                        clip: true
-                        columns: Math.ceil(width / 12) + 1
-                        Repeater {
-                            model: Math.min(20000, (Math.ceil(holder.width / 12) + 1) * (Math.ceil(holder.height / 12) + 1))
-                            Rectangle { width: 12; height: 12; color: (index + Math.floor(index / Math.max(1, Math.ceil(holder.width / 12) + 1))) % 2 ? "#cccccc" : "#f4f4f4" }
-                        }
+                        fillMode: Image.Tile
+                        smooth: false
+                        source: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAAAAADFHGIkAAAAG0lEQVR42mP4ggTOIAGGUQkMCWQOsqJRCQwJAMTq+BDZTRFKAAAAAElFTkSuQmCC"
                     }
                     Canvas {
                         id: board

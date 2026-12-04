@@ -75,5 +75,4 @@ Singleton {
         onExited: code => { if (code !== 0 && root.busy) { root.busy = false; root.error = Tr.t("Could not remove that key."); } }
     }
 
-    Component.onCompleted: refresh()
 }

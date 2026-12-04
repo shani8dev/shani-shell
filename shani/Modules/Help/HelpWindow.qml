@@ -17,6 +17,7 @@ AppWindow {
     implicitWidth: Theme.px(1080)
     implicitHeight: Theme.px(760)
     shortcutSearch: searchField.input
+    sidePane: side
     onVisibleChanged: if (visible) { if (Help.pages.length === 0) Help.loadList(); else if (Help.slug === "") Help.open(Help.first()); }
 
     property string openSection: ""

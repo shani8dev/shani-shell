@@ -10,7 +10,7 @@ import qs.Services
 
 PanelWindow {
     id: win
-    visible: Link.incoming && Link.incoming.id !== ""
+    visible: !!(Link.incoming && Link.incoming.id)
     screen: Quickshell.screens.find(s => s.name === Niri.focusedOutput) || Quickshell.screens[0]
     anchors.top: true
     margins.top: Theme.px(80)

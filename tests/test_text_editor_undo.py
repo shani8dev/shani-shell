@@ -9,9 +9,11 @@ PANEL = (ROOT / "shani/Modules/TextEditor/TextEditorPanel.qml").read_text()
 
 def test_document_store_has_bounded_undo_history():
     assert "function undo()" in DOCS and "function redo()" in DOCS
-    assert "d.history.push(d.text)" in DOCS
+    # a step is what changed, not a copy of the document; typing runs together
+    assert "root.record(d, d.text, text);" in DOCS
+    assert "function diff(a, b)" in DOCS
     assert "d.future.length = 0" in DOCS  # a new edit clears the redo stack
-    assert "history.length > 300" in DOCS  # bounded, no unbounded growth
+    assert "d.history.length > 500 || size > 4000000" in DOCS  # bounded by count and size
     assert "syncHistory()" in DOCS
     assert "canUndo" in DOCS and "canRedo" in DOCS
 

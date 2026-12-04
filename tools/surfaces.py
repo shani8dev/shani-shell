@@ -27,6 +27,9 @@ CATALOG = ROOT / "dev" / "surfaces.tsv"
 LAZY = re.compile(r'LazyLoader\s*\{\s*(?:id:\s*\w+;\s*)?active:\s*(.+?);\s*'
                   r'(?:source:\s*"Modules/(?:[\w]+/)*(\w+)\.qml"|(\w+)\s*\{\s*\})')
 VARIANTS = re.compile(r'Variants\s*\{\s*model:[^;]+;\s*(\w+)\s*\{\s*\}')
+# one per screen, made only where it applies:
+#   Variants { model: ...; LazyLoader { ... active: <gate>  Type { modelData: ... } } }
+VARIANTS_LAZY = re.compile(r'Variants\s*\{\s*model:[^;\n]+\n?\s*LazyLoader\s*\{[^{}]*?active:\s*([^\n;]+)[;\n][^{}]*?([A-Z]\w+)\s*\{')
 # `Type {}` or `Type { id: x }`, anywhere on a top-level line (two can share one)
 BARE = re.compile(r'(?<![\w.])([A-Z]\w+)\s*\{\s*(?:id:\s*\w+\s*)?\}')
 # a non-visual type instantiated at the top of shell.qml is not a surface
@@ -42,6 +45,8 @@ def surfaces():
         out[m.group(2) or m.group(3)] = m.group(1).strip()
     for m in VARIANTS.finditer(src):
         out.setdefault(m.group(1), "per screen")
+    for m in VARIANTS_LAZY.finditer(src):
+        out.setdefault(m.group(2), "per screen: " + m.group(1).strip())
     for line in src.splitlines():
         if not line.startswith("    ") or line.startswith("     "):
             continue                       # top level of ShellRoot only

@@ -319,7 +319,20 @@ Singleton {
                     : root.quiet ? "quiet" : lockedOut ? "locked"
                     : root.dnd ? "dnd" : focusOut ? "focus" : "silent-app");
             }
-            n.closed.connect(() => root.popups = root.popups.filter(p => p !== n));
+            n.closed.connect(() => {
+                root.popups = root.popups.filter(p => p !== n);
+                delete root.arrived[n.id];
+            });
+            // a chatty app left hundreds unread, each with its pictures, and every
+            // card was made again per arrival: past 150, the oldest goes to Earlier
+            const all = server.trackedNotifications.values;
+            if (all.length > 150) {
+                const old = all[0];
+                root.earlier = [{ app: old.appName || "", summary: old.summary || "",
+                                  body: (old.body || "").replace(/<[^>]*>/g, "").slice(0, 300),
+                                  time: root.arrived[old.id] || Date.now() }].concat(root.earlier).slice(0, 50);
+                old.expire();
+            }
         }
     }
 }

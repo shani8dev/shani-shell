@@ -100,5 +100,8 @@ Singleton {
         onExited: code => { if (code !== 0) { root.dirIndex++; root.scanNext(); } }
     }
 
-    Component.onCompleted: refresh()
+    // grammars and themes are looked for when the editor first opens, not at
+    // login (one program per installed theme, for an editor maybe never opened)
+    property bool _asked: false
+    function ensure() { if (!root._asked) { root._asked = true; root.refresh(); } }
 }

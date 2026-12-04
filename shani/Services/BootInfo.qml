@@ -97,5 +97,4 @@ Singleton {
         }
     }
 
-    Component.onCompleted: refresh()
 }

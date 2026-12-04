@@ -293,7 +293,14 @@ Singleton {
     }
 
     // ---- the selection --------------------------------------------------------
-    function isSelected(p) { return root.selected.indexOf(p) >= 0; }
+    // looked up per shown file on every selection change: a set, not a scan
+    // of the selection (Ctrl+A in a big folder made that O(selected) per cell)
+    readonly property var selectedSet: {
+        const o = {};
+        for (const p of root.selected) o[p] = true;
+        return o;
+    }
+    function isSelected(p) { return root.selectedSet[p] === true; }
 
     // mode: "single" | "toggle" | "range"
     function select(p, mode) {
@@ -363,8 +370,11 @@ Singleton {
         // but leave a copy/move job's own paths be until it is done (jobs hold a
         // snapshot, yet the selection should still show what is being worked on)
         const busy = root.jobRunning || root._jobs.length || root._conflictChecks.length || root.conflictAsk || root.copyTo || root.jobFailed.length;
-        if (!busy)
-            root.selected = root.selected.filter(p => root._paths.indexOf(p) >= 0);
+        if (!busy && root.selected.length) {
+            const here = new Set(root._paths);
+            const kept = root.selected.filter(p => here.has(p));
+            if (kept.length !== root.selected.length) root.selected = kept;
+        }
         // inside an encrypted folder's locked side (gocryptfs.conf is there): its
         // password asked for, to open it
         // (asked once per visit: cancelled, it is not asked again until you come back)
@@ -893,7 +903,8 @@ Singleton {
 
     // ---- the selection turned over; how big the tiles are ---------------------------
     function invertSelection() {
-        root.selected = root._paths.filter(p => root.selected.indexOf(p) < 0);
+        const sel = root.selectedSet;
+        root.selected = root._paths.filter(p => sel[p] !== true);
     }
     property real zoom: Settings.data.filesZoom || 1
     function setZoom(z) {
@@ -1045,24 +1056,64 @@ Singleton {
     // ---- thumbnails: a video's frame, a PDF's first page (files.py thumbs) -----------
     // asked for when a folder is listed; a new folder stops the last folder's asking
     property var thumbs: ({})                 // path -> thumbnail PNG
-    function requestThumbs(paths) {
-        thumbProc.running = false;
-        const ps = (paths || []).slice(0, 400);
+    // entries ({path, mtime}) or bare paths. A re-list of the same folder (a
+    // file being written there re-lists it every quarter second) asks for
+    // nothing already answered and does not restart the run still answering.
+    property var _thumbDone: ({})             // path -> mtime answered for
+    property var _thumbAsking: ({})           // path -> true: what the run now going was asked
+    property var _thumbPending: ({})          // answers not yet in `thumbs`
+    function requestThumbs(items) {
+        const ps = [];
+        for (const it of (items || [])) {
+            const p = typeof it === "string" ? it : it.path;
+            const t = typeof it === "string" ? 0 : (it.mtime || 0);
+            if (root._thumbDone[p] === t) continue;
+            ps.push(p);
+            if (ps.length >= 400) break;
+        }
         if (!ps.length) return;
+        if (thumbProc.running && ps.every(p => root._thumbAsking[p])) return;
+        thumbProc.running = false;
+        const asking = {};
+        for (const p of ps) asking[p] = true;
+        root._thumbAsking = asking;
+        root._thumbTimes = {};
+        for (const it of (items || [])) if (typeof it !== "string") root._thumbTimes[it.path] = it.mtime || 0;
         thumbProc.command = ["python3", root.tool, "thumbs", "normal"].concat(ps);
         thumbProc.running = true;
     }
+    property var _thumbTimes: ({})
     Process {
         id: thumbProc
         stdout: SplitParser {
             onRead: line => {
                 let r;
                 try { r = JSON.parse(line); } catch (e) { return; }
-                if (!r.path || !r.thumb) return;
-                const m = Object.assign({}, root.thumbs);
-                m[r.path] = r.thumb;
-                root.thumbs = m;
+                if (!r.path) return;
+                root._thumbDone[r.path] = root._thumbTimes[r.path] || 0;
+                if (!r.thumb) return;
+                root._thumbPending[r.path] = r.thumb;
+                if (!thumbFlush.running) thumbFlush.start();
             }
+        }
+        onExited: thumbFlush.restart()
+    }
+    // one change of `thumbs` per tenth of a second, not one per picture: every
+    // shown cell re-reads the map when it changes
+    Timer {
+        id: thumbFlush
+        interval: 100
+        onTriggered: {
+            const keys = Object.keys(root._thumbPending);
+            if (!keys.length) return;
+            // a long session of browsing kept the thumbnails of every folder: past a
+            // few thousand, start over from what is being shown now
+            const full = Object.keys(root.thumbs).length > 3000;
+            if (full) root._thumbDone = {};
+            const m = full ? {} : Object.assign({}, root.thumbs);
+            for (const k of keys) m[k] = root._thumbPending[k];
+            root._thumbPending = {};
+            root.thumbs = m;
         }
     }
 
@@ -1652,7 +1703,21 @@ Singleton {
     // ---- drives, phones, cameras, network places (gio) ------------------------------
     property var devices: []                 // [{ name, path, mounted, mount, icon, internal, canEject, canUnmount, network }]
     property string busyDevice: ""           // the one being mounted or ejected now
-    function loadDevices() { run(["devices"], r => { root.devices = r.devices || []; }); }
+    // its own process, beside the worker: `gio mount -li` asks the gvfs daemon
+    // (half a second on a laptop), and in the queue of the worker the folder being
+    // opened waited behind it
+    function loadDevices() { devicesProc.running = false; devicesProc.running = true; }
+    Process {
+        id: devicesProc
+        command: ["python3", root.tool, "devices"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let r = {};
+                try { r = JSON.parse(text); } catch (e) { return; }
+                root.devices = r.devices || [];
+            }
+        }
+    }
     Connections { target: Plugged; function onStorageRevChanged() { if (Ui.files) root.loadDevices(); } }
     function openDevice(d) {
         if (!d) return;

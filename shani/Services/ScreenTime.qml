@@ -58,11 +58,23 @@ Singleton {
             for (const k of dates.slice(0, -35))
                 delete d[k];
             root.days = d;
-            file.setText(JSON.stringify(d));
+            root._dirty = true;
             root.streak += secs;
             root.wellbeing();
         }
     }
+
+    // written every two minutes, at a lock and when the shell ends - not on
+    // every 15 s tick (5760 rewrites of the five weeks a day)
+    property bool _dirty: false
+    function save() {
+        if (!root._dirty) return;
+        root._dirty = false;
+        file.setText(JSON.stringify(root.days));
+    }
+    Timer { interval: 120000; running: root._dirty; onTriggered: root.save() }
+    Connections { target: Lock; function onLockedChanged() { if (Lock.locked) root.save(); } }
+    Component.onDestruction: root.save()
 
     // Wellbeing (Settings > Notifications): a daily limit, and a reminder to
     // look away after a stretch at the screen. Both are told, never enforced.

@@ -23,5 +23,4 @@ Singleton {
             }
         }
     }
-    Component.onCompleted: refresh()
 }

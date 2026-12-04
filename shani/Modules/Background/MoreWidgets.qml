@@ -96,113 +96,127 @@ Variants {
         }
 
         // ---- agenda
-        Card {
-            key: "agenda"
-            name: Tr.t("Agenda, opens the calendar")
-            defaultX: 24; defaultY: 230
-            cardWidth: 260
-            cardHeight: 48 + Math.max(1, Math.min(4, Agenda.upcoming.length)) * 34
-            onOpen: Agenda.openCalendar()
-            Column {
-                id: agendaCol
-                anchors.fill: parent
-                anchors.margins: Theme.px(14)
-                spacing: Theme.px(6)
-                Label { text: Tr.t(WidgetRegistry.labelFor("agenda")); color: Theme.dim; font.pixelSize: Theme.type("small"); font.weight: Font.DemiBold }
-                Label { visible: Agenda.upcoming.length === 0; text: Agenda.available ? Tr.t("Nothing in the calendar") : Tr.t("Add a calendar in Settings > Your account"); color: Theme.dim }
-                Repeater {
-                    model: Agenda.upcoming.slice(0, 4)
-                    Column {
-                        required property var modelData
-                        width: agendaCol.width
-                        Label { width: agendaCol.width; text: modelData.summary; font.weight: Font.Medium }
-                        Label { width: agendaCol.width; text: Agenda.when(modelData) + (modelData.location ? " · " + modelData.location : ""); color: Theme.dim; font.pixelSize: Theme.type("caption") }
+        LazyLoader {
+            // made only while switched on (Settings > On the desktop): off, each card's
+            // items and bindings (the player, the weather, the meters) were kept anyway
+            active: scr.on("agenda")
+            Card {
+                key: "agenda"
+                name: Tr.t("Agenda, opens the calendar")
+                defaultX: 24; defaultY: 230
+                cardWidth: 260
+                cardHeight: 48 + Math.max(1, Math.min(4, Agenda.upcoming.length)) * 34
+                onOpen: Agenda.openCalendar()
+                Column {
+                    id: agendaCol
+                    anchors.fill: parent
+                    anchors.margins: Theme.px(14)
+                    spacing: Theme.px(6)
+                    Label { text: Tr.t(WidgetRegistry.labelFor("agenda")); color: Theme.dim; font.pixelSize: Theme.type("small"); font.weight: Font.DemiBold }
+                    Label { visible: Agenda.upcoming.length === 0; text: Agenda.available ? Tr.t("Nothing in the calendar") : Tr.t("Add a calendar in Settings > Your account"); color: Theme.dim }
+                    Repeater {
+                        model: Agenda.upcoming.slice(0, 4)
+                        Column {
+                            required property var modelData
+                            width: agendaCol.width
+                            Label { width: agendaCol.width; text: modelData.summary; font.weight: Font.Medium }
+                            Label { width: agendaCol.width; text: Agenda.when(modelData) + (modelData.location ? " · " + modelData.location : ""); color: Theme.dim; font.pixelSize: Theme.type("caption") }
+                        }
                     }
                 }
             }
         }
 
         // ---- battery
-        Card {
-            key: "battery"
-            name: Tr.t("Battery %1%", Math.round(Power.percent * 100))
-            extraShow: Power.hasBattery
-            defaultX: scr.sw - 220; defaultY: 300
-            cardWidth: 196; cardHeight: 92
-            onOpen: Ui.openSettings("power")
-            Row {
-                anchors.fill: parent
-                anchors.margins: Theme.px(14)
-                spacing: Theme.px(12)
-                StatusRing {
-                    size: Theme.px(60)
-                    thickness: Theme.px(6)
-                    value: Power.percent
-                    color: Power.lowAndDischarging ? Theme.amber : Theme.accent
-                    trackColor: Theme.alpha(Theme.text, 0.12)
-                    label: Tr.t("Battery %1%", Math.round(Power.percent * 100))
-                    anchors.verticalCenter: parent.verticalCenter
-                    Label { anchors.centerIn: parent; text: Math.round(Power.percent * 100) + "%"; font.weight: Font.DemiBold }
-                }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
-                    Label { text: Power.charging ? Tr.t("Charging") : Power.full ? Tr.t("Full") : Tr.t("On battery"); font.weight: Font.Medium }
-                    Label { text: Power.timeLeft; color: Theme.dim; font.pixelSize: Theme.type("caption"); visible: text !== "" }
-                    Label { text: Power.profileName; color: Theme.faint; font.pixelSize: Theme.type("caption") }
+        LazyLoader {
+            active: scr.on("battery")
+            Card {
+                key: "battery"
+                name: Tr.t("Battery %1%", Math.round(Power.percent * 100))
+                extraShow: Power.hasBattery
+                defaultX: scr.sw - 220; defaultY: 300
+                cardWidth: 196; cardHeight: 92
+                onOpen: Ui.openSettings("power")
+                Row {
+                    anchors.fill: parent
+                    anchors.margins: Theme.px(14)
+                    spacing: Theme.px(12)
+                    StatusRing {
+                        size: Theme.px(60)
+                        thickness: Theme.px(6)
+                        value: Power.percent
+                        color: Power.lowAndDischarging ? Theme.amber : Theme.accent
+                        trackColor: Theme.alpha(Theme.text, 0.12)
+                        label: Tr.t("Battery %1%", Math.round(Power.percent * 100))
+                        anchors.verticalCenter: parent.verticalCenter
+                        Label { anchors.centerIn: parent; text: Math.round(Power.percent * 100) + "%"; font.weight: Font.DemiBold }
+                    }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+                        Label { text: Power.charging ? Tr.t("Charging") : Power.full ? Tr.t("Full") : Tr.t("On battery"); font.weight: Font.Medium }
+                        Label { text: Power.timeLeft; color: Theme.dim; font.pixelSize: Theme.type("caption"); visible: text !== "" }
+                        Label { text: Power.profileName; color: Theme.faint; font.pixelSize: Theme.type("caption") }
+                    }
                 }
             }
         }
 
         // ---- the quick note
-        Card {
-            key: "note"
-            name: Tr.t("Note, opens it to edit")
-            defaultX: 300; defaultY: 64
-            cardWidth: 240
-            cardHeight: Math.min(220, Math.max(90, noteText.implicitHeight + 46))
-            onOpen: Ui.openNotes()
-            Column {
-                anchors.fill: parent
-                anchors.margins: Theme.px(14)
-                spacing: Theme.px(6)
-                Label { text: Tr.t(WidgetRegistry.labelFor("note")); color: Theme.dim; font.pixelSize: Theme.type("small"); font.weight: Font.DemiBold }
-                Text {
-                    id: noteText
-                    width: parent.width
-                    text: QuickNotes.text.trim() || Tr.t("Nothing yet - click to write one")
-                    color: QuickNotes.text.trim() ? Theme.text : Theme.faint
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 8
-                    elide: Text.ElideRight
-                    font.family: Theme.font
-                    font.pixelSize: Theme.type("body")
+        LazyLoader {
+            active: scr.on("note")
+            Card {
+                key: "note"
+                name: Tr.t("Note, opens it to edit")
+                defaultX: 300; defaultY: 64
+                cardWidth: 240
+                cardHeight: Math.min(220, Math.max(90, noteText.implicitHeight + 46))
+                onOpen: Ui.openNotes()
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: Theme.px(14)
+                    spacing: Theme.px(6)
+                    Label { text: Tr.t(WidgetRegistry.labelFor("note")); color: Theme.dim; font.pixelSize: Theme.type("small"); font.weight: Font.DemiBold }
+                    Text {
+                        id: noteText
+                        width: parent.width
+                        text: QuickNotes.text.trim() || Tr.t("Nothing yet - click to write one")
+                        color: QuickNotes.text.trim() ? Theme.text : Theme.faint
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 8
+                        elide: Text.ElideRight
+                        font.family: Theme.font
+                        font.pixelSize: Theme.type("body")
+                    }
                 }
             }
         }
 
         // ---- world clocks
-        Card {
-            key: "clocks"
-            name: Tr.t(WidgetRegistry.labelFor("clocks"))
-            defaultX: scr.sw - 260; defaultY: 420
-            cardWidth: 236
-            cardHeight: 44 + Math.max(1, WorldClock.clocks.length) * 26
-            onOpen: Ui.toggleControlCenter()
-            Column {
-                id: clocksCol
-                anchors.fill: parent
-                anchors.margins: Theme.px(14)
-                spacing: Theme.px(4)
-                Label { text: Tr.t(WidgetRegistry.labelFor("clocks")); color: Theme.dim; font.pixelSize: Theme.type("small"); font.weight: Font.DemiBold }
-                Label { visible: WorldClock.clocks.length === 0; text: Tr.t("Pick cities under the calendar"); color: Theme.dim }
-                Repeater {
-                    model: WorldClock.clocks
-                    Row {
-                        required property var modelData
-                        width: clocksCol.width
-                        Label { width: clocksCol.width - 70; text: modelData.city }
-                        Label { width: Theme.px(70); horizontalAlignment: Text.AlignRight; text: modelData.time; font.features: { "tnum": 1 } }
+        LazyLoader {
+            active: scr.on("clocks")
+            Card {
+                key: "clocks"
+                name: Tr.t(WidgetRegistry.labelFor("clocks"))
+                defaultX: scr.sw - 260; defaultY: 420
+                cardWidth: 236
+                cardHeight: 44 + Math.max(1, WorldClock.clocks.length) * 26
+                onOpen: Ui.toggleControlCenter()
+                Column {
+                    id: clocksCol
+                    anchors.fill: parent
+                    anchors.margins: Theme.px(14)
+                    spacing: Theme.px(4)
+                    Label { text: Tr.t(WidgetRegistry.labelFor("clocks")); color: Theme.dim; font.pixelSize: Theme.type("small"); font.weight: Font.DemiBold }
+                    Label { visible: WorldClock.clocks.length === 0; text: Tr.t("Pick cities under the calendar"); color: Theme.dim }
+                    Repeater {
+                        model: WorldClock.clocks
+                        Row {
+                            required property var modelData
+                            width: clocksCol.width
+                            Label { width: clocksCol.width - 70; text: modelData.city }
+                            Label { width: Theme.px(70); horizontalAlignment: Text.AlignRight; text: modelData.time; font.features: { "tnum": 1 } }
+                        }
                     }
                 }
             }

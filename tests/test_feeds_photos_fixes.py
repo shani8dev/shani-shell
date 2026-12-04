@@ -24,14 +24,10 @@ def test_photos_text_field_filters_path_and_tags_without_breaking_groups():
     assert 'property string searchText: ""' in t
     assert 'placeholder: Tr.t("Search photos…")' in t
     assert "text: win.searchText" in t and "onTextChanged: win.searchText = text" in t
-    assert (
-        "String(p.path).toLowerCase().indexOf(searchText.trim().toLowerCase()) >= 0"
-        in t
-    )
-    assert (
-        "tagsOf(p.path).toLowerCase().indexOf(searchText.trim().toLowerCase()) >= 0"
-        in t
-    )
+    # the words are lower-cased once, not once per photo
+    assert "const q = searchText.trim().toLowerCase();" in t
+    assert "String(p.path).toLowerCase().indexOf(q) >= 0" in t
+    assert "tagsOf(p.path).toLowerCase().indexOf(q) >= 0" in t
     # the search narrows `shown`; the month grouping still reads that same list
     assert "model: win.groups" in t
     assert "const fmt = win.groupBy" in t and "group.items.push(p)" in t

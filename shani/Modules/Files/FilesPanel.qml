@@ -549,7 +549,7 @@ AppWindow {
         Files.setPaths(entries.map(e => e.path));
         Files.setEntries(entries);
         // a picture shows itself; the rest may have a thumbnail (a video, a PDF, an office file)
-        Files.requestThumbs(entries.filter(e => !e.isDir && !e.image).map(e => e.path));
+        Files.requestThumbs(entries.filter(e => !e.isDir && !e.image));
     }
 
     function syncSplit() {

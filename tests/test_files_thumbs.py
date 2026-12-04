@@ -58,7 +58,7 @@ def test_no_thumbnailer_is_marked_and_not_tried_again(env, monkeypatch):
     f = env / "notes.xyz"; f.write_text("x")
     out = io.StringIO()
     files.thumbs("large", [str(f)], out=out)
-    assert out.getvalue() == ""
+    assert json.loads(out.getvalue()) == {"path": str(f), "thumb": ""}
     assert (env / "cache" / "thumbnails" / "fail" / "shani-files" / (md5(f) + ".png")).exists()
     monkeypatch.setattr(files, "_thumbnailers", lambda: (_ for _ in ()).throw(AssertionError("asked again")))
     assert files.thumb_for(str(f), "large", None) == ""

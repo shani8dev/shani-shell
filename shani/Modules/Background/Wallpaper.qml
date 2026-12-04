@@ -158,6 +158,16 @@ Variants {
             }
         }
 
+        // once the cross-fade is over, the picture that faded out lets its pixels go:
+        // two full-screen images were kept per screen, one of them never seen
+        Timer {
+            id: releaseOld
+            interval: Theme.anim * 4 + 200
+            onTriggered: {
+                if (a.opacity === 0 && b.opacity === 1) a.source = "";
+                else if (b.opacity === 0 && a.opacity === 1) b.source = "";
+            }
+        }
         Image {
             id: a
             anchors.fill: parent
@@ -167,7 +177,7 @@ Variants {
             opacity: 0
             onStatusChanged: {
                 const want = wallpaperWin.wanted ? "file://" + wallpaperWin.wanted : "";
-                if (status === Image.Ready && source == want) { opacity = 1; b.opacity = 0; }
+                if (status === Image.Ready && source == want) { opacity = 1; b.opacity = 0; releaseOld.restart(); }
                 else if (status === Image.Error) { opacity = 0; source = ""; }
             }
             Behavior on opacity { NumberAnimation { duration: Theme.anim * 4 } }
@@ -181,7 +191,7 @@ Variants {
             opacity: 0
             onStatusChanged: {
                 const want = wallpaperWin.wanted ? "file://" + wallpaperWin.wanted : "";
-                if (status === Image.Ready && source == want) { opacity = 1; a.opacity = 0; }
+                if (status === Image.Ready && source == want) { opacity = 1; a.opacity = 0; releaseOld.restart(); }
                 else if (status === Image.Error) { opacity = 0; source = ""; }
             }
             Behavior on opacity { NumberAnimation { duration: Theme.anim * 4 } }

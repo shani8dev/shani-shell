@@ -198,7 +198,7 @@ Singleton {
     // drawn on screen is where they land
     property bool drawing: false
     property var strokes: []
-    property string penColor: "#e01b24"
+    property string penColor: Theme.penInks[0]
     property real penSize: 0.008
     // Drawing's tools: pen, highlight, line, arrow, box, text, blur (hides what is in it)
     property string tool: "pen"

@@ -106,7 +106,17 @@ ShellRoot {
     // bottom edge and the dock sits above it, as a phone has them
     Variants { model: Quickshell.screens; PhoneNav {} }
     Variants { model: Quickshell.screens; Dock {} }
-    Variants { model: Quickshell.screens; TvHome {} }
+    // the 10-foot home only on a TV or handheld screen: on a desktop it is never
+    // shown, and made anyway it held ~47 MB (tests: perf-idle-memory)
+    Variants {
+        model: Quickshell.screens
+        LazyLoader {
+            id: tvHomeLoader
+            required property var modelData
+            active: FormFactor.tenFootKind(FormFactor.of(modelData.name).profile)
+            TvHome { modelData: tvHomeLoader.modelData }
+        }
+    }
     // signed in as the guest (Settings > Users > Guest): said once, at the start
     Process {
         running: true
@@ -175,7 +185,7 @@ ShellRoot {
     LazyLoader { active: Ui.servicesApp; source: "Modules/Services/ServicesWindow.qml" }
     LazyLoader { active: Ui.calls; source: "Modules/Calls/CallsWindow.qml" }
     // the shell's own incoming-call card; the phone service no longer posts one
-    LazyLoader { active: Link.incoming && Link.incoming.id !== ""; source: "Modules/Calls/IncomingCall.qml" }
+    LazyLoader { active: !!(Link.incoming && Link.incoming.id); source: "Modules/Calls/IncomingCall.qml" }
     LazyLoader { active: Ui.messages; source: "Modules/Messages/MessagesWindow.qml" }
     LazyLoader { active: Ui.devices; source: "Modules/Devices/DevicesWindow.qml" }
     LazyLoader { active: Ui.textEditor; source: "Modules/TextEditor/TextEditorPanel.qml" }

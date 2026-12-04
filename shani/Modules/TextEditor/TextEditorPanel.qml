@@ -390,7 +390,17 @@ AppWindow {
     onColouredChanged: recolour()
     onLangChanged: recolour()
     onTintsChanged: recolour()
-    Timer { id: repaint; interval: 60; onTriggered: win.recolour() }
+    // line lengths for the minimap, measured once per typing pause: each of its
+    // 120 marks split the whole text on every key
+    property var lineLens: []
+    Timer {
+        id: repaint
+        interval: 60
+        onTriggered: {
+            if (minimap.visible) win.lineLens = edit.text.split("\n").map(l => l.length);
+            win.recolour();
+        }
+    }
 
     // put text back without recording it as a fresh edit
     function showText(text) {
@@ -468,7 +478,10 @@ AppWindow {
         target: Ui
         function onTextEditorOpenPathChanged() { win.take(); }
     }
+    // its colours arrive after the editor opens: colour again when they do
+    Connections { target: TextMate; function onThemesChanged() { win.recolour(); } }
     Component.onCompleted: {
+        TextMate.ensure();
         if (Settings.data.textmateTheme) TextMate.themePath = Settings.data.textmateTheme;
         // the connection outlives the window: the editor can be closed while a
         // document is still being switched, and then `win` is gone
@@ -1384,7 +1397,7 @@ AppWindow {
                                         readonly property int sample: Math.min(edit.lineCount - 1, Math.round(frac * edit.lineCount))
                                         x: 2
                                         y: frac * minimap.height
-                                        width: Math.max(2, Math.min(minimap.width - 6, String(edit.text.split("\n")[sample] || "").length * 0.55))
+                                        width: Math.max(2, Math.min(minimap.width - 6, (win.lineLens[sample] || 0) * 0.55))
                                         height: Math.max(1, minimap.height / Math.max(1, edit.lineCount) - 1)
                                         color: Theme.alpha(Theme.accent, 0.5)
                                     }

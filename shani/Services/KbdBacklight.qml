@@ -115,7 +115,8 @@ Singleton {
         interval: 30000
         running: root.available
         repeat: true
-        onTriggered: if ((Settings.data.kbdBacklight || "auto") === "auto") root.apply()
+        // only when the level would change: a brightnessctl every 30 s set the same level all day
+        onTriggered: if ((Settings.data.kbdBacklight || "auto") === "auto" && root.autoLevel() !== root.value) root.apply()
     }
     Connections {
         target: Settings.data

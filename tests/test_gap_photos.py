@@ -62,10 +62,10 @@ def test_ratings_and_tags_persist_without_shell_interpolation():
     assert "function ratingOf(path)" in t and "function tagsOf(path)" in t
     assert "metaWriteCode" in t and "metaFile" in t and "shani-photos/meta.json" in t
     # values travel as separate argv slots, not inside the shell/python string
-    assert (
-        '["python3", "-c", win.metaWriteCode, win.metaFile, JSON.stringify(win.meta)]'
-        in t
-    )
+    # through stdin (one argv string stops at 128 KB), queued per file
+    assert "metaWrite.save(win.metaFile, win.meta);" in t
+    assert 'command: ["python3", "-c", win.metaWriteCode, file]' in t
+    assert "sys.stdin.readline()" in t
     # the detail panel draws both
     assert (
         "win.ratingOf(win.detailPath)" in t and "win.setTags(win.detailPath, text)" in t

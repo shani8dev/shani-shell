@@ -62,7 +62,8 @@ def section(src, start, end):
 def test_reading_view_uses_the_plain_text_parser():
     prev = section(PANEL, "// Reading view:", "// Wiki links")
     assert "NotesMarkdown {" in prev
-    assert "markdown: Services.QuickNotes.text" in prev
+    # parsed only while shown: hidden, it made an item per word on every key
+    assert 'markdown: win.previewMode ? Services.QuickNotes.text : ""' in prev
     assert "textFormat: Text.RichText" not in prev
     assert "markdownHtml(" not in prev
     assert "onWikiLink: name => Services.QuickNotes.jumpTo(name)" in prev

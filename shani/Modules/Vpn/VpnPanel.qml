@@ -78,7 +78,7 @@ Item {
             Vpn.refreshStats(active[panel.statsIndex].name);
         }
     }
-    onVisibleChanged: if (visible) { Vpn.refresh(); statsTick.trigger(); }
+    onVisibleChanged: if (visible) { Vpn.refresh(); statsTick.triggered(); }   // the first sample at once (Timer has no trigger())
 
     ColumnLayout {
         anchors.fill: parent

@@ -473,7 +473,14 @@ class Daemon:
             self.tick()
             with self.lock:
                 waits = [j["nextRun"] for j in self.jobs.values() if j["nextRun"]]
-            timeout = max(0.1, min(1.0, min(waits) - time.time())) if waits else 1.0
+                busy = any(j["state"] in ("running", "paused") for j in self.jobs.values())
+            # nothing scheduled and nothing running: sleep until the shell says
+            # something (a running job's thread may set a next run when it ends,
+            # so look every second then). It woke every second all session.
+            if waits:
+                timeout = max(0.1, min(1.0, min(waits) - time.time()))
+            else:
+                timeout = 1.0 if busy else None
             try:
                 ready, _, _ = select.select([fd], [], [], timeout)
             except (OSError, ValueError):

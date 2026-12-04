@@ -70,15 +70,16 @@ ColumnLayout {
         model: {
             const q = filter.toLowerCase();
             const groups = [];
+            const byKey = {};
             for (const n of Notifs.list) {
                 if (q && (n.appName + " " + n.summary + " " + n.body).toLowerCase().indexOf(q) < 0) continue;
                 // group by the desktop entry when present, as Popups.appKey does,
                 // so one app's two notification kinds do not split into two groups;
                 // keep app as the human name the header and Clear button speak
                 const key = n.desktopEntry || n.appName || "Notifications";
-                let g = groups.find(x => x.key === key);
+                let g = byKey[key];
                 if (!g)
-                    groups.push(g = { key: key, app: n.appName || "Notifications", items: [] });
+                    groups.push(g = byKey[key] = { key: key, app: n.appName || "Notifications", items: [] });
                 g.items.push(n);
             }
             return groups;

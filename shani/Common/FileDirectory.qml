@@ -77,12 +77,13 @@ QtObject {
 
     function refilter() {
         root._matcher = root.query === "" ? null : FileFilter.compile(root.query);
+        // one insert for the whole listing: an append per entry was a model
+        // change and a view update each (300 of them for a folder of 300), and
+        // everything else the window asked for waited behind them
+        const shown = root._matcher === null ? root._all : root._all.filter(e => FileFilter.matches(root._matcher, e));
         root.entries.clear();
-        for (const e of root._all) {
-            if (!FileFilter.matches(root._matcher, e))
-                continue;
-            root.entries.append(e);
-        }
+        if (shown.length)
+            root.entries.append(shown);
         root.total = root._all.length;
         root.listed();
     }

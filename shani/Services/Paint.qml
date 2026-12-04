@@ -19,10 +19,9 @@ Singleton {
     property string saved: ""             // the last file written
     property string error: ""
     property string tool: "pen"           // pen | highlighter | eraser | line | arrow | rect | ellipse | fill | text | crop
-    property color colour: "#e8453c"
+    property color colour: Theme.paintPalette[3]
     property int size: 6
-    readonly property var palette: ["#000000", "#ffffff", "#7f7f7f", "#e8453c", "#f29a2e", "#f5d327",
-                                    "#45b04a", "#2b9be0", "#3a5bd9", "#8e4fd1", "#e05fa8", "#8b5a2b"]
+    readonly property var palette: Theme.paintPalette
     readonly property var formats: /\.(png|jpe?g|webp|bmp)$/i
 
     // what the window does; it connects to these

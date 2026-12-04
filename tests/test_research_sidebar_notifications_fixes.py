@@ -59,7 +59,7 @@ def test_notification_groups_key_on_desktop_entry():
     """Grouping must match Popups.appKey so an app's two kinds stay one stack."""
     groups = _slice(SB, "const q = filter.toLowerCase();", "return groups;")
     assert 'const key = n.desktopEntry || n.appName || "Notifications";' in groups
-    assert "groups.find(x => x.key === key)" in groups
+    assert "let g = byKey[key];" in groups
     assert 'key: key, app: n.appName || "Notifications"' in groups, "friendly name kept"
     assert "groups.find(x => x.app === key)" not in SB
 

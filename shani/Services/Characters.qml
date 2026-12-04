@@ -84,5 +84,4 @@ Singleton {
             onStreamFinished: { try { root.emojiGroups = JSON.parse(text || "[]"); } catch (e) { root.emojiGroups = []; } }
         }
     }
-    Component.onCompleted: browse()
 }

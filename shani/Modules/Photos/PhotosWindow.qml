@@ -80,23 +80,31 @@ AppWindow {
         function createAlbum(name, paths) { win.createAlbum(name, paths); }
     }
 
-    readonly property var shown: photos.filter(p =>
+    // what is asked is worked out once, not once per photo: the duplicates and
+    // the members of the album as sets, the search words lower-cased
+    readonly property var shown: {
+        const q = searchText.trim().toLowerCase();
+        const dup = filter === "duplicates" ? new Set(duplicatePaths) : null;
+        const anyAlbum = activeAlbum === "" || activeAlbum === "all";
+        const album = anyAlbum ? null : albums.find(a => a.name === activeAlbum);
+        const members = album && album.members ? new Set(album.members) : null;
+        return photos.filter(p =>
         (filter === "all" || filter === "favorites" || filter === "duplicates" ||
          (filter === "camera" ? /\/Camera\/|\/DCIM\/|\/camera\//i.test(p.path) : /\/Screenshot/i.test(p.path))) &&
         (filter === "favorites" ? favoriteOf(p.path) : true) &&
-        (filter === "duplicates" ? duplicatePaths.indexOf(p.path) >= 0 : true) &&
+        (dup ? dup.has(p.path) : true) &&
         (folderFilter === "" || folderOf(p.path) === folderFilter || folderOf(p.path).indexOf(folderFilter + "/") === 0) &&
         (minRating === 0 || ratingOf(p.path) >= minRating) &&
-        (activeAlbum === "" || activeAlbum === "all" || albums.find(a => a.name === activeAlbum)?.members?.includes(p.path)) &&
-        (searchText.trim() === "" || String(p.path).toLowerCase().indexOf(searchText.trim().toLowerCase()) >= 0 ||
-         tagsOf(p.path).toLowerCase().indexOf(searchText.trim().toLowerCase()) >= 0) &&
+        (anyAlbum || (members !== null && members.has(p.path))) &&
+        (q === "" || String(p.path).toLowerCase().indexOf(q) >= 0 || tagsOf(p.path).toLowerCase().indexOf(q) >= 0) &&
         (view !== "people" || peopleOf(p.path).trim() !== "") &&
         (view !== "places" || !!placeData[p.path]) &&
         (personFilter === "" || splitTags(peopleOf(p.path)).indexOf(personFilter) >= 0) &&
         (tagFilter === "" || splitTags(tagsOf(p.path)).indexOf(tagFilter) >= 0) &&
         (timelinePeriod === "" || monthKey(p.time) === timelinePeriod) &&
         (placeFilter === "" || (placeData[p.path] && placeLabel(placeData[p.path]) === placeFilter)) &&
-        (activeSmart === "" || smartMatches(p, activeSmart)))
+        (activeSmart === "" || smartMatches(p, activeSmart)));
+    }
     function comparePhotos(a, b) {
         if (win.sortOrder === "oldest") return a.time - b.time;
         if (win.sortOrder === "name") return a.path.split("/").pop().localeCompare(b.path.split("/").pop());
@@ -111,14 +119,15 @@ AppWindow {
         const fmt = win.groupBy === "day" ? "d MMM yyyy" : win.groupBy === "year" ? "yyyy" : "MMMM yyyy";
         let list = win.sortOrder === "newest" ? shown : shown.slice().sort((a, b) => win.comparePhotos(a, b));
         const out = [];
+        const byKey = {};      // key -> its group: a find over the groups per photo was O(photos x groups)
         for (const p of list) {
             // Places overrides the grouping so the grid reads as a map album;
             // the normal day/month/year/folder keys are otherwise untouched.
             const key = win.view === "places"
                 ? (win.placeData[p.path] ? win.placeLabel(win.placeData[p.path]) : Tr.t("No location"))
                 : (win.groupBy === "folder" ? (folderOf(p.path) || Tr.t("Pictures")) : Qt.formatDate(new Date(p.time * 1000), fmt));
-            let group = out.find(g => g.key === key);
-            if (!group) { group = { key: key, items: [] }; out.push(group); }
+            let group = byKey[key];
+            if (!group) { group = { key: key, items: [] }; byKey[key] = group; out.push(group); }
             group.items.push(p);
         }
         return out;
@@ -126,12 +135,12 @@ AppWindow {
     // folder chips: the directories under Pictures that hold photos, sorted so a
     // shallow folder like Camera comes before Camera/2026.
     readonly property var folders: {
-        const out = [];
+        const seen = new Set();
         for (const p of photos) {
             const f = folderOf(p.path);
-            if (f && out.indexOf(f) < 0) out.push(f);
+            if (f) seen.add(f);
         }
-        return out.sort((a, b) => a.localeCompare(b));
+        return Array.from(seen).sort((a, b) => a.localeCompare(b));
     }
     function folderOf(path) {
         const s = String(path || "");
@@ -147,12 +156,9 @@ AppWindow {
     // one chip per month present in the library, newest first — the strip is a
     // jump control; the month grouping below stays the detailed view.
     readonly property var timelinePeriods: {
-        const out = [];
-        for (const p of win.photos) {
-            const k = win.monthKey(p.time);
-            if (out.indexOf(k) < 0) out.push(k);
-        }
-        return out.sort().reverse();
+        const seen = new Set();
+        for (const p of win.photos) seen.add(win.monthKey(p.time));
+        return Array.from(seen).sort().reverse();
     }
     function stepTimeline(dir) {
         const list = win.timelinePeriods;
@@ -191,11 +197,12 @@ AppWindow {
 
     // ---- per-photo ratings and tags (path-keyed, beside the albums) --------------
     readonly property string metaFile: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/shani-photos/meta.json"
-    readonly property string metaWriteCode: 'import json,sys,os\np=sys.argv[1]\nos.makedirs(os.path.dirname(p),exist_ok=True)\nopen(p,"w").write(json.dumps(json.loads(sys.argv[2])))'
+    // the JSON comes on stdin (one argv string stops at 128 KB: about 1700 rated
+    // photos), and lands whole (written aside, then put in place)
+    readonly property string metaWriteCode: 'import json,sys,os\np=sys.argv[1]\nos.makedirs(os.path.dirname(p),exist_ok=True)\nd=json.loads(sys.stdin.readline())\nt=p+".tmp"\nopen(t,"w").write(json.dumps(d))\nos.replace(t,p)'
     function loadMeta() { metaLister.running = true; }
     function saveMeta() {
-        metaWrite.command = ["python3", "-c", win.metaWriteCode, win.metaFile, JSON.stringify(win.meta)];
-        metaWrite.running = true;
+        metaWrite.save(win.metaFile, win.meta);
     }
     function ratingOf(path) { return (win.meta[path] && win.meta[path].rating) || 0; }
     function tagsOf(path) { return (win.meta[path] && win.meta[path].tags) || ""; }
@@ -249,17 +256,38 @@ AppWindow {
             onStreamFinished: { try { win.meta = JSON.parse(text) || {}; } catch (e) { win.meta = {}; } }
         }
     }
-    Process { id: metaWrite }
+    // saves asked while one is writing wait their turn, the newest per file
+    component JsonWriter: Process {
+        property string file: ""
+        property string payload: ""
+        property var waiting: ({})     // file -> JSON
+        stdinEnabled: true
+        command: ["python3", "-c", win.metaWriteCode, file]
+        onStarted: write(payload + "\n")
+        onExited: next()
+        function save(f, obj) {
+            waiting[f] = JSON.stringify(obj);
+            if (!running) next();
+        }
+        function next() {
+            const f = Object.keys(waiting)[0];
+            if (f === undefined) return;
+            file = f;
+            payload = waiting[f];
+            delete waiting[f];
+            running = true;
+        }
+    }
+    JsonWriter { id: metaWrite }
 
     // ---- Picasa-style persistence: same shani-photos dir, values via argv --------
     readonly property string dataDir: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/shani-photos"
     readonly property string prefsFile: win.dataDir + "/prefs.json"
     readonly property string smartFile: win.dataDir + "/smart-albums.json"
     function writeJson(file, obj) {
-        jsonWrite.command = ["python3", "-c", win.metaWriteCode, file, JSON.stringify(obj)];
-        jsonWrite.running = true;
+        jsonWrite.save(file, obj);
     }
-    Process { id: jsonWrite }
+    JsonWriter { id: jsonWrite }
     function savePrefs() { win.writeJson(win.prefsFile, { tileSize: win.tileSize, filmstrip: win.filmstrip }); }
     function loadPrefs() { prefsLister.running = true; }
     Process {

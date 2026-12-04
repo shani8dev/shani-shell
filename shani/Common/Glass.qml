@@ -28,7 +28,10 @@ Rectangle {
     border.width: edge === "strong" ? 1 : (edge === "subtle" ? 0.5 : 0)
     border.color: Theme.stroke
 
-    layer.enabled: lifted
+    // the shadow renders the card into a texture and blurs it: only while it is
+    // shown and has a shadow - a hidden menu or panel kept those buffers (in the
+    // shell's own memory where rendering is in software)
+    layer.enabled: lifted && visible && elevation !== "none"
     layer.effect: MultiEffect {
         enabled: elevation !== "none"
         shadowEnabled: true

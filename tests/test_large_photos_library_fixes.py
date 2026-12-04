@@ -24,10 +24,10 @@ def test_favourites_persist_and_get_their_own_filter():
     assert "function toggleFavorite(path)" in s
     # stored in the same per-photo file as ratings, through argv slots
     assert "{ favorite: !!fav }" in s
-    assert (
-        '["python3", "-c", win.metaWriteCode, win.metaFile, JSON.stringify(win.meta)]'
-        in s
-    )
+    # through stdin (one argv string stops at 128 KB), queued per file
+    assert "metaWrite.save(win.metaFile, win.meta);" in s
+    assert 'command: ["python3", "-c", win.metaWriteCode, file]' in s
+    assert "sys.stdin.readline()" in s
     assert '["favorites", Tr.t("Favorites")]' in s
     assert 'filter === "favorites" ? favoriteOf(p.path) : true' in s
     # tile and details both expose the heart; F is the keyboard path
@@ -64,7 +64,8 @@ def test_duplicate_detection_keeps_the_first_copy():
     assert "function trashDuplicates()" in s
     assert "Files.trash(doomed, r =>" in s  # extras go to the trash, not rm
     assert '["duplicates", Tr.t("Duplicates")]' in s
-    assert 'filter === "duplicates" ? duplicatePaths.indexOf(p.path) >= 0 : true' in s
+    assert 'const dup = filter === "duplicates" ? new Set(duplicatePaths) : null;' in s
+    assert "(dup ? dup.has(p.path) : true)" in s
     assert 'win.filter === "duplicates" && win.duplicatePaths.length > 0' in s
 
 

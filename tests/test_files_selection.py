@@ -39,13 +39,10 @@ def test_escape_and_background_clear_the_selection():
 def test_set_paths_prunes_stale_selection_but_keeps_job_paths():
     service = read("shani/Services/Files.qml")
     set_paths = body(service, "function setPaths(paths) {")
-    assert (
-        "root.selected = root.selected.filter(p => root._paths.indexOf(p) >= 0)"
-        in set_paths
-    )
+    assert "const kept = root.selected.filter(p => here.has(p));" in set_paths
     # jobs snapshot their paths, but keep the visible selection while one is in flight
     assert "root.jobRunning || root._jobs.length" in set_paths
-    assert "if (!busy)" in set_paths
+    assert "if (!busy && root.selected.length)" in set_paths
 
 
 def test_view_cycle_is_only_grid_and_list():

@@ -60,14 +60,15 @@ def test_launcher_still_reads_the_shared_xbel_store():
 def test_xbel_parse_keeps_when_and_the_recorded_app():
     q = read("shani/Services/RecentFiles.qml")
     # self-closing and paired bookmarks both parse; dates fall back in order
-    assert r"/<bookmark[\s][^>]*>/g" in q
+    # one pass: each bookmark element, and the first application after it
+    assert r'/<bookmark\s[^>]*>|<bookmark:application\b[^>]*\bname="([^"]+)"/g' in q
     assert r'href="file:\/\/([^"]+)"' in q
     assert r'\bmodified="([^"]+)"' in q
     assert r'\badded="([^"]+)"' in q
     assert r'\bvisited="([^"]+)"' in q
     # the app comes only from bookmark:application metadata - never a guess
-    assert r'/<bookmark:application\b[^>]*\bname="([^"]+)"/.exec(' in q
-    assert "app: app" in q
+    assert 'if (cur && cur.app === "") cur.app = m[1];' in q
+    assert "raw.slice(" not in q          # no copy of the rest of the file per bookmark
     assert "decodeURIComponent(href[1])" in q
 
 

@@ -329,57 +329,54 @@ AppWindow {
                     title: Tr.t("No picture")
                 }
 
-                // batch grid mode: the whole folder at once (Loupe's gallery)
-                Flickable {
+                // batch grid mode: the whole folder at once
+                // only the cells in view are made (a Grid made one per picture in the folder)
+                GridView {
+                    id: grid
                     visible: Viewer.gridMode
                     anchors.fill: parent
+                    anchors.margins: Theme.px(8)
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
-                    contentWidth: grid.width
-                    contentHeight: grid.height
-                    Grid {
-                        id: grid
-                        columns: 4
-                        spacing: Theme.px(8)
-                        padding: Theme.px(8)
-                        Repeater {
-                            model: Viewer.list
-                            Rectangle {
-                                required property var modelData
-                                required property int index
-                                width: Theme.px(180)
-                                height: Theme.px(140)
-                                radius: Theme.radiusSmall
-                                color: index === Viewer.index ? Theme.alpha(Theme.accent, 0.22) : Theme.surface1
-                                border.width: index === Viewer.index ? 2 : 0
-                                border.color: Theme.accent
-                                Image {
-                                    anchors.fill: parent
-                                    anchors.margins: Theme.px(6)
-                                    source: "file://" + modelData.split("/").map(encodeURIComponent).join("/")
-                                    fillMode: Image.PreserveAspectFit
-                                    smooth: true
-                                    cache: true
-                                    asynchronous: true
-                                    sourceSize: Qt.size(300, 300)
-                                }
-                                Text {
-                                    anchors.bottom: parent.bottom
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    anchors.bottomMargin: Theme.px(4)
-                                    text: String(index + 1)
-                                    color: Theme.dim
-                                    font.family: Theme.font
-                                    font.pixelSize: Theme.type("caption")
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: Viewer.goToIndex(index)
-                                }
-                                KeyFocus { name: String(modelData).split("/").pop(); onActivated: Viewer.goToIndex(index) }
-                            }
+                    cellWidth: Theme.px(188)
+                    cellHeight: Theme.px(148)
+                    cacheBuffer: Theme.px(300)
+                    reuseItems: true
+                    model: Viewer.gridMode ? Viewer.list : []
+                    delegate: Rectangle {
+                        required property var modelData
+                        required property int index
+                        width: Theme.px(180)
+                        height: Theme.px(140)
+                        radius: Theme.radiusSmall
+                        color: index === Viewer.index ? Theme.alpha(Theme.accent, 0.22) : Theme.surface1
+                        border.width: index === Viewer.index ? 2 : 0
+                        border.color: Theme.accent
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: Theme.px(6)
+                            source: "file://" + modelData.split("/").map(encodeURIComponent).join("/")
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            cache: true
+                            asynchronous: true
+                            sourceSize: Qt.size(300, 300)
                         }
+                        Text {
+                            anchors.bottom: parent.bottom
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottomMargin: Theme.px(4)
+                            text: String(index + 1)
+                            color: Theme.dim
+                            font.family: Theme.font
+                            font.pixelSize: Theme.type("caption")
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Viewer.goToIndex(index)
+                        }
+                        KeyFocus { name: String(modelData).split("/").pop(); onActivated: Viewer.goToIndex(index) }
                     }
                 }
 
@@ -503,7 +500,7 @@ AppWindow {
                     Choice { required property var modelData; text: modelData[1]; selected: Viewer.tool === modelData[0]; onClicked: Viewer.tool = modelData[0] }
                 }
                 Repeater {
-                    model: Viewer.drawing ? [["#e01b24", Tr.t("Red")], ["#f6d32d", Tr.t("Yellow")], ["#33d17a", Tr.t("Green")], ["#3584e4", Tr.t("Blue")], ["#ffffff", Tr.t("White")], ["#000000", Tr.t("Black")]] : []
+                    model: Viewer.drawing ? [Tr.t("Red"), Tr.t("Yellow"), Tr.t("Green"), Tr.t("Blue"), Tr.t("White"), Tr.t("Black")].map((n, i) => [Theme.penInks[i], n]) : []
                     Rectangle {
                         required property var modelData
                         width: Math.max(Theme.touchTarget, Theme.px(22)); height: width; radius: width / 2
@@ -556,42 +553,46 @@ AppWindow {
                 visible: !win.immersive && Viewer.showThumbs && !Viewer.gridMode && Viewer.list.length > 1
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.px(68)
-                Flickable {
+                // only the pictures in view are made, small and off the GUI thread:
+                // a Row of every picture in the folder decoded each at full size
+                ListView {
+                    id: thumbRow
                     anchors.fill: parent
                     clip: true
-                    contentWidth: thumbRow.width
-                    contentHeight: thumbRow.height
+                    orientation: ListView.Horizontal
+                    spacing: Theme.px(6)
                     boundsBehavior: Flickable.StopAtBounds
-                    Row {
-                        id: thumbRow
-                        spacing: Theme.px(6)
-                        Repeater {
-                            model: Viewer.list
-                            Rectangle {
-                                required property var modelData
-                                required property int index
-                                width: Theme.px(88)
-                                height: Theme.px(60)
-                                radius: Theme.radiusSmall
-                                color: index === Viewer.index ? Theme.alpha(Theme.accent, 0.22) : Theme.surface1
-                                border.width: index === Viewer.index ? 2 : 0
-                                border.color: Theme.accent
-                                Image {
-                                    anchors.fill: parent
-                                    anchors.margins: Theme.px(4)
-                                    source: "file://" + modelData
-                                    fillMode: Image.PreserveAspectFit
-                                    smooth: true
-                                    cache: true
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: Viewer.goToIndex(index)
-                                }
-                                KeyFocus { name: String(modelData).split("/").pop(); onActivated: Viewer.goToIndex(index) }
-                            }
+                    cacheBuffer: Theme.px(400)
+                    reuseItems: true
+                    model: parent.visible ? Viewer.list : []
+                    currentIndex: Viewer.index
+                    highlightFollowsCurrentItem: false
+                    onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+                    delegate: Rectangle {
+                        required property var modelData
+                        required property int index
+                        width: Theme.px(88)
+                        height: Theme.px(60)
+                        radius: Theme.radiusSmall
+                        color: index === Viewer.index ? Theme.alpha(Theme.accent, 0.22) : Theme.surface1
+                        border.width: index === Viewer.index ? 2 : 0
+                        border.color: Theme.accent
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: Theme.px(4)
+                            source: "file://" + modelData.split("/").map(encodeURIComponent).join("/")
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            cache: true
+                            asynchronous: true
+                            sourceSize: Qt.size(176, 120)
                         }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Viewer.goToIndex(index)
+                        }
+                        KeyFocus { name: String(modelData).split("/").pop(); onActivated: Viewer.goToIndex(index) }
                     }
                 }
                 // an arrow says the strip can be swiped for more pictures
@@ -600,7 +601,7 @@ AppWindow {
                     name: "go-next"
                     size: Theme.px(16)
                     color: Theme.dim
-                    visible: thumbRow.width > parent.width
+                    visible: thumbRow.contentWidth > thumbRow.width && !thumbRow.atXEnd
                     Accessible.ignored: true
                 }
             }

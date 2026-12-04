@@ -285,4 +285,12 @@ Singleton {
         while (v >= 1000 && i < units.length - 1) { v /= 1000; i++; }
         return (v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)) + " " + units[i];
     }
+
+    // ---- content colours: what a person draws or marks with, not the UI ----
+    // (here so they are named once; the cards and controls use the tokens above)
+    readonly property var paintPalette: ["#000000", "#ffffff", "#7f7f7f", "#e8453c", "#f29a2e", "#f5d327", "#45b04a", "#2b9be0", "#3a5bd9", "#8e4fd1", "#e05fa8", "#8b5a2b"]
+    readonly property var penInks: ["#e01b24", "#f6d32d", "#33d17a", "#3584e4", "#ffffff", "#000000"]
+    // choosing an area of the screen (slurp): the shade over the rest, the edge
+    readonly property string pickShade: "#0b0d1288"
+    readonly property string pickEdge: "#ff7f50ff"
 }

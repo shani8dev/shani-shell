@@ -268,9 +268,7 @@ Singleton {
             return;
         if (!d.history) d.history = [];
         if (!d.future) d.future = [];
-        d.history.push(d.text);
-        if (d.history.length > 300)
-            d.history.shift();
+        root.record(d, d.text, text);
         d.future.length = 0;
         d.text = text;
         if (!d.modified) {
@@ -280,6 +278,43 @@ Singleton {
         root.syncHistory();
     }
 
+    // An undo step is what changed: { at, removed, inserted } (both texts share
+    // what is before `at` and after the change). A whole copy per key was 300
+    // copies of the document - hundreds of MB for a large file.
+    function diff(a, b) {
+        let s = 0;
+        const n = Math.min(a.length, b.length);
+        while (s < n && a.charCodeAt(s) === b.charCodeAt(s)) s++;
+        let e = 0;
+        while (e < n - s && a.charCodeAt(a.length - 1 - e) === b.charCodeAt(b.length - 1 - e)) e++;
+        return { at: s, removed: a.substring(s, a.length - e), inserted: b.substring(s, b.length - e), t: Date.now() };
+    }
+    // a run of typing (or of deleting) within a second is one step, as in other editors
+    function record(d, before, after) {
+        const c = root.diff(before, after);
+        const last = d.history.length ? d.history[d.history.length - 1] : null;
+        if (last && c.t - last.t < 1000 && !/\n/.test(c.inserted)) {
+            if (last.removed === "" && c.removed === "" && c.at === last.at + last.inserted.length) {
+                last.inserted += c.inserted; last.t = c.t; root.trimHistory(d); return;
+            }
+            if (last.inserted === "" && c.inserted === "" && c.at + c.removed.length === last.at) {
+                last.removed = c.removed + last.removed; last.at = c.at; last.t = c.t; return;
+            }
+        }
+        d.history.push(c);
+        root.trimHistory(d);
+    }
+    function trimHistory(d) {
+        let size = 0;
+        for (const h of d.history) size += h.removed.length + h.inserted.length;
+        while (d.history.length > 1 && (d.history.length > 500 || size > 4000000)) {
+            const h = d.history.shift();
+            size -= h.removed.length + h.inserted.length;
+        }
+    }
+    function backward(text, c) { return text.substring(0, c.at) + c.removed + text.substring(c.at + c.inserted.length); }
+    function forward(text, c) { return text.substring(0, c.at) + c.inserted + text.substring(c.at + c.removed.length); }
+
     // The panel calls these and writes the returned text into the editor while
     // its own change handler is suppressed, so undo doesn't push a new entry.
     function undo() {
@@ -287,8 +322,11 @@ Singleton {
         if (!d || !d.history || d.history.length === 0)
             return null;
         if (!d.future) d.future = [];
-        d.future.push(d.text);
-        d.text = d.history.pop();
+        const c = d.history.pop();
+        d.future.push(c);
+        d.text = root.backward(d.text, c);
+        // typing after an undo is a step of its own
+        if (d.history.length) d.history[d.history.length - 1].t = 0;
         if (!d.modified) { d.modified = true; touch(); }
         root.syncHistory();
         return d.text;
@@ -298,8 +336,10 @@ Singleton {
         if (!d || !d.future || d.future.length === 0)
             return null;
         if (!d.history) d.history = [];
-        d.history.push(d.text);
-        d.text = d.future.pop();
+        const c = d.future.pop();
+        c.t = 0;                      // a redone step never runs together with typing
+        d.history.push(c);
+        d.text = root.forward(d.text, c);
         if (!d.modified) { d.modified = true; touch(); }
         root.syncHistory();
         return d.text;

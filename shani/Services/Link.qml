@@ -25,7 +25,10 @@ Singleton {
     property var calls: []               // [{ id, line, number, name, direction, missed, when, seconds }]
     property var contacts: []            // [{ name, numbers, emails }]
     property var matches: []             // the last "match" answer: contacts for the dial pad
-    property var incoming: ({})          // { id, name, number, line, when } or {} when no call
+    // { id, name, number, line, when }; id "" when no call. An empty {} has no
+    // id at all, and `undefined !== ""` showed a call card nobody rang, holding
+    // the keyboard (no ring file never reports a failed load)
+    property var incoming: ({ id: "" })
     property string incomingId: ""       // the id to answer or decline
     property var messages: []            // [{ thread, name, number, text, when, unread }]
     property bool messagesLoaded: false  // the latest "messages" answer has arrived

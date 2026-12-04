@@ -34,10 +34,14 @@ Singleton {
         }
     }
 
+    // every 2 s at first (the bridge starting with the session), then every
+    // 10 s: a machine without it was asked twice a second all session
+    property int _misses: 0
+    Connections { target: sock; function onConnectedChanged() { if (sock.connected) root._misses = 0; } }
     Timer {
-        interval: 2000
+        interval: root._misses < 15 ? 2000 : 10000
         running: !sock.connected
         repeat: true
-        onTriggered: sock.connected = true
+        onTriggered: { root._misses++; sock.connected = true; }
     }
 }

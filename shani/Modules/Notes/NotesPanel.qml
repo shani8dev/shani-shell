@@ -592,7 +592,9 @@ AppWindow {
                     clip: true
                     NotesMarkdown {
                         width: parent ? parent.width : 0
-                        markdown: Services.QuickNotes.text
+                        // only while shown: hidden, it parsed the note and made an
+                        // item per word on every key typed
+                        markdown: win.previewMode ? Services.QuickNotes.text : ""
                         Accessible.role: Accessible.Document
                         Accessible.name: Tr.t("Preview of %1").arg(Services.QuickNotes.current)
                         onWikiLink: name => Services.QuickNotes.jumpTo(name)
