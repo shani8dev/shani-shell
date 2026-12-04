@@ -22,7 +22,7 @@ wtype -M ctrl -k t -m ctrl; sleep 0.5; ipc filesOpen "$E/sub"; sleep 0.8
 wtype -M ctrl -k Tab -m ctrl; sleep 0.8
 [ "$(q "['filesTabs']")" = "['$E', '$E/sub']" ] && [ "$(q "['filesPath']")" = "$E" ] && result files-tabs PASS || result files-tabs FAIL "$(q "['filesTabs'], d['filesTabIndex'], d['filesPath']")"
 shot files-tabs 0.2
-wtype -M ctrl -k w -m ctrl; sleep 0.6
+wtype -M ctrl -M shift -k w -m shift -m ctrl; sleep 0.6   # Ctrl+Shift+W: Ctrl+W is the window's (AppWindow)
 [ "$(q "['filesTabs']")" = "['$E/sub']" ] && result files-tab-close PASS || result files-tab-close FAIL "$(q "['filesTabs'], d['filesPath']")"
 ipc filesOpen "$E"; sleep 1
 # stars: starred, then the Starred place lists it

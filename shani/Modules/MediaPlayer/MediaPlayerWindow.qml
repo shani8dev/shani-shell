@@ -15,6 +15,7 @@ import QtQuick.Layouts
 import QtMultimedia
 import qs.Common
 import qs.Services
+import "../../Common/Format.js" as Format
 import qs.Modules.MediaPlayer   // MusicLibraryView: a file read on first open does not see its folder by itself
 import "../../Common/Time.js" as Time
 
@@ -73,7 +74,9 @@ AppWindow {
     Connections { target: PlayQueue; function onMiniRequested(on) { win.setMini(on); } }
     onCueNowChanged: PlayQueue.cue = cueNow
     Connections { target: player; function onAudioTracksChanged() { PlayQueue.audioTrackCount = player.audioTracks.length; } }
-    onTagTitleChanged: PlayQueue.tagLine = [tagTitle, tagArtist].filter(x => x).join(" — ")
+    // either tag can arrive first: the line follows both
+    readonly property string tagLineNow: [tagTitle, tagArtist].filter(x => x).join(" — ")
+    onTagLineNowChanged: PlayQueue.tagLine = tagLineNow
     onCoverChanged: PlayQueue.coverShown = cover
 
     property bool listShown: false
@@ -331,7 +334,8 @@ AppWindow {
         const url = String(u || "").trim();
         // the old /^https?:\/\// check left cameras and RTMP feeds out; the
         // service's allowlist is the one place that decides what is a stream
-        if (PlayQueue.validStreamUrl(url)) { PlayQueue.playStream(url); win.streamShown = false; return true; }
+        // a page (YouTube, a channel's live page) is read by yt-dlp first: openLink
+        if (PlayQueue.validStreamUrl(url)) { PlayQueue.openLink(url); win.streamShown = false; return true; }
         return false;
     }
     property bool streamShown: false
@@ -509,7 +513,7 @@ AppWindow {
                         Text {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
-                            text: PlayQueue.error !== "" ? PlayQueue.error : PlayQueue.current === "" ? Tr.t("Nothing playing") : win.song ? win.song.title : (win.tagTitle || PlayQueue.name)
+                            text: PlayQueue.resolving ? Tr.t("Reading the page…") : PlayQueue.error !== "" ? PlayQueue.error : PlayQueue.current === "" ? Tr.t("Nothing playing") : win.song ? win.song.title : (win.tagTitle || PlayQueue.name)
                             color: PlayQueue.error !== "" ? Theme.danger : "white"
                             wrapMode: Text.Wrap
                             font.family: Theme.font
@@ -815,7 +819,7 @@ AppWindow {
                                 onAccepted: { win.streamError = !win.playStreamUrl(text); }
                             }
                             Text { visible: win.streamError; text: Tr.t("Enter an http, rtsp or rtmp address"); color: Theme.red; font.family: Theme.font; font.pixelSize: Theme.type("caption") }
-                            Text { text: Tr.t("http(s), rtsp, rtmp, udp, tcp, srt, ftp or mms"); color: Theme.faint; font.family: Theme.font; font.pixelSize: Theme.type("caption") }
+                            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; text: Tr.t("A stream (http(s), rtsp, rtmp, udp, tcp, srt, ftp or mms), or a video page such as YouTube"); color: Theme.faint; font.family: Theme.font; font.pixelSize: Theme.type("caption") }
                             RowLayout {
                                 Layout.fillWidth: true
                                 Item { Layout.fillWidth: true }
@@ -881,6 +885,39 @@ AppWindow {
                             }
                         }
                     }
+                }
+
+                // ---- a torrent played while it downloads (Services/TorrentStream) ----
+                RowLayout {
+                    visible: !win.mini && (TorrentStream.active || TorrentStream.phase === "error")
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.px(14)
+                    Layout.rightMargin: Theme.px(14)
+                    spacing: Theme.space(1)
+                    Accessible.role: Accessible.StatusBar
+                    Accessible.name: torrentLine.text
+                    Icon { name: TorrentStream.phase === "error" ? "dialog-error" : "network-transmit-receive"; size: Theme.px(16); color: Theme.dim }
+                    Text {
+                        id: torrentLine
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        color: TorrentStream.phase === "error" ? Theme.danger : Theme.dim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.type("small")
+                        text: TorrentStream.phase === "error" ? TorrentStream.error
+                            : TorrentStream.phase === "finding" ? Tr.t("Torrent: finding people who share it…")
+                            : [TorrentStream.complete ? Tr.t("Torrent: all here") : Tr.t("Torrent: %1% here").arg(TorrentStream.buffered),
+                               TorrentStream.peers === 1 ? Tr.t("1 peer") : Tr.t("%1 peers").arg(TorrentStream.peers),
+                               TorrentStream.speed > 0 ? Format.humanSize(TorrentStream.speed) + "/s" : ""].filter(x => x).join(" · ")
+                    }
+                    Choice {
+                        visible: TorrentStream.active
+                        text: Tr.t("Keep it in Videos")
+                        selected: TorrentStream.keep
+                        accessibleName: Tr.t("Keep the file in Videos once it has all arrived")
+                        onClicked: TorrentStream.setKeep(!TorrentStream.keep)
+                    }
+                    Button { visible: TorrentStream.active; text: Tr.t("Stop"); flat: true; onClicked: TorrentStream.stop() }
                 }
 
                 // ---- where it is: click or drag to seek ----

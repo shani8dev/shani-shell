@@ -393,8 +393,9 @@ PanelWindow {
         const fileItem = (p, app) => ({ kind: "file", icon: win.fileIcon(p), path: p, title: p.split("/").pop(), subtitle: (app ? app + " · " : "") + p.replace(Quickshell.env("HOME"), "~"), run: () => Files.openEntry(p) });
 
         // One exit for every answer below: operators keep only their own family,
-        // a bare operator offers an example, and a dead query says so instead of
-        // hiding behind "Ask Chronoa". Each section carries the group it belongs to.
+        // a bare operator offers an example, and a dead query says so - unless
+        // "Ask Chronoa" is there to take it (then that is the top row Enter runs,
+        // as the comment at the Ask row says). Each section carries its group.
         const finish = () => {
             if (op === "web")
                 return parsed.empty ? [win.operatorHelp(op)] : win.webEngines(parsed.text);
@@ -403,7 +404,8 @@ PanelWindow {
                 const kept = out.filter(s => s.group === op);
                 return kept.length ? kept : [win.noResults(parsed.text, op)];
             }
-            if (q !== "" && !out.some(s => s.group && s.group !== "meta"))
+            if (q !== "" && !out.some(s => s.group && s.group !== "meta")
+                    && !out.some(s => s.items.some(i => i.kind === "ask")))
                 out.unshift(win.noResults(q, ""));
             return out;
         };
@@ -411,6 +413,11 @@ PanelWindow {
         if (q === "") {
             // a bare "app:" / "web:" / "file:" never falls through to the app grid
             if (op) return [win.operatorHelp(op)];
+            // the apps used most come first: Enter on an empty launcher opens the
+            // one used most (what you use ranks first), recent searches after them
+            const frequent = win.apps.filter(a => used(a) > 0).sort((a, b) => used(b) - used(a)).slice(0, 8);
+            if (frequent.length)
+                out.push({ title: Tr.t("Frequent"), grid: true, group: "app", items: frequent.map(appItem) });
             // Queries submitted earlier (Spotlight's recent searches): one tap
             // re-runs one, Shift+Delete forgets it, the last row clears them all.
             const hs = LauncherEntries.searchHistory;
@@ -423,9 +430,6 @@ PanelWindow {
                     subtitle: Tr.t("Forget every recent search"), run: () => LauncherEntries.clearHistory() });
                 out.push({ title: Tr.t("Recent searches"), group: "history", items: hitems });
             }
-            const frequent = win.apps.filter(a => used(a) > 0).sort((a, b) => used(b) - used(a)).slice(0, 8);
-            if (frequent.length)
-                out.push({ title: Tr.t("Frequent"), grid: true, group: "app", items: frequent.map(appItem) });
             for (const g of win.groupRecent(win.recent.slice(0, 18), 6))
                 out.push({ title: g.key ? Tr.t("Recent files") + " · " + g.label : g.label,
                            group: "file", items: g.items.map(r => fileItem(r.path, r.app)) });
@@ -657,6 +661,23 @@ PanelWindow {
         // last, so it is the first item exactly when the search found nothing
         // and never pushes a real match out of the top spot. A sum the
         // calculator already answered is not a question, so it gets none.
+        // a magnet link: watch it while it downloads, or hand it to qBittorrent to keep
+        if (/^magnet:\?/i.test(q))
+            out.push({ title: Tr.t("Torrent"), group: "action", items: [
+                { kind: "action", icon: "media-playback-start", title: Tr.t("Stream in the Media Player"),
+                  subtitle: Tr.t("Plays while it downloads"), run: () => PlayQueue.openLink(q) },
+                { kind: "action", icon: "folder-download", title: Tr.t("Download with the torrent app"),
+                  subtitle: Tr.t("Keep the whole torrent"), run: () => Qt.openUrlExternally(q) }
+            ] });
+        // a web link: get it, or play what is on it (a video page through yt-dlp)
+        if (Downloads.isLink(q))
+            out.push({ title: Tr.t("Link"), group: "action", items: [
+                { kind: "action", icon: "folder-download", title: Tr.t("Download %1").arg(q.length > 60 ? q.slice(0, 57) + "…" : q),
+                  subtitle: Tr.t("Into Downloads: a file, or the video from a page"),
+                  run: () => { Downloads.add(q, {}); Ui.downloads = true; } },
+                { kind: "action", icon: "media-playback-start", title: Tr.t("Play in the Media Player"),
+                  subtitle: Tr.t("A video or a live stream, from the page"), run: () => PlayQueue.openLink(q) }
+            ] });
         const calcAnswered = out.some(s => s.items.some(i => i.kind === "calc"));
         if (q !== "" && Settings.data.searchMeaning !== false && !calcAnswered)
             out.push({ title: Tr.t("Ask Chronoa"), group: "meta", items: [

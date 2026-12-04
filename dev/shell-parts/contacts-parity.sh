@@ -4,12 +4,18 @@
 #      The phone side is the image's own Android stand-in (SHANI_ADB from
 #      session.sh); nothing here touches a real phone or the person's display.
 A11Y=${A11Y:-/testbed/lib/a11y_client.py}
-DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/shani-shell"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/chrono-phone"   # the phone service's home (chrono-services)
 CONTACTS="$DATA_HOME/contacts"
 EXPORT=/tmp/contacts-parity-export.vcf
 SNAP=/tmp/contacts-parity-before
+ASIDE=/tmp/contacts-parity-aside
 mkdir -p "$CONTACTS"
-(cd "$CONTACTS" && ls *.vcf 2>/dev/null) > "$SNAP" || : > "$SNAP"
+# the folder is the phone service's, shared with the parts before (calls.sh seeds
+# cards there): theirs go aside for this part, so its counts are its own, and
+# come back at the end
+rm -rf "$ASIDE"; mkdir -p "$ASIDE"
+find "$CONTACTS" -maxdepth 1 -name '*.vcf' -exec mv {} "$ASIDE"/ \;
+: > "$SNAP"
 HAD_SAVED=0
 [ -e "$HOME/contacts.vcf" ] && HAD_SAVED=1
 
@@ -155,9 +161,7 @@ card=$(grep -l 'FN:Field Parity' "$CONTACTS"/*.vcf 2>/dev/null | head -1)
 
 # ---- leave the session as it was found ----------------------------------------
 ipc closeAll
-for f in "$CONTACTS"/*.vcf; do
-    [ -e "$f" ] || continue
-    grep -qx "$(basename "$f")" "$SNAP" || rm -f "$f"
-done
-rm -f "$SNAP" "$EXPORT"
+find "$CONTACTS" -maxdepth 1 -name '*.vcf' -delete
+find "$ASIDE" -maxdepth 1 -name '*.vcf' -exec mv {} "$CONTACTS"/ \;
+rm -rf "$ASIDE" "$SNAP" "$EXPORT"
 [ "$HAD_SAVED" = 0 ] && rm -f "$HOME/contacts.vcf"

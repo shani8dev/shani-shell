@@ -198,6 +198,7 @@ Scope {
                                 : Tr.t("Workspace %1", cell.ws.name || String(cell.index + 1)) + ", "
                                   + (cell.wins.length === 1 ? Tr.t("1 window") : Tr.t("%1 windows", cell.wins.length))
                             Accessible.selected: cell.active
+                            Accessible.onPressAction: cell.activate()   // a screen reader's press, as a click
                             MouseArea {
                                 id: area
                                 anchors.fill: parent

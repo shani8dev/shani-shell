@@ -468,7 +468,8 @@ def test_round4_image_recheck_fixes_are_wired():
             "font.weight: root.selected ? Font.DemiBold : Font.Normal"
         ],
         "shani/Modules/Software/SoftwareWindow.qml": ["Flatpak isn't installed"],
-        "shani/Modules/ControlCenter/Sidebar.qml": ["ScrollBar.AlwaysOn"],
+        # shown whenever Quick Settings overflows (AsNeeded), gone when it all fits
+        "shani/Modules/ControlCenter/Sidebar.qml": ["ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }"],
     }
     for rel, needles in checks.items():
         text = (root / rel).read_text()
@@ -498,7 +499,7 @@ def test_no_deferrals_round5_are_wired():
         "shani/Modules/Settings/SettingsPrinters.qml": ['kind: "danger"'],
         "shani/Modules/Osk/Keyboard.qml": [
             'accessibleName: Tr.t("Write by hand")',  # the ✎ in the top bar
-            'label: Osk.languages.length > 1 ? "LANG "',
+            'accessibleName: Tr.t("Keyboard layouts")',  # the globe (was a "LANG" text key)
             "property string accessibleName",
         ],
         "shani/Modules/QrView/QrView.qml": ["Copy details"],

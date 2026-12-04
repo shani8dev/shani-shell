@@ -61,5 +61,6 @@ def test_notification_progress_bar():
 
 def test_window_menu_lists_all_workspaces():
     s = read("shani/Modules/WindowMenu/WindowMenu.qml")
-    assert "Niri.workspacesOn(Niri.focusedOutput).map(" in s
+    # true: the empty ones too - a place to send a window, not the bar's list
+    assert "Niri.workspacesOn(Niri.focusedOutput, true).map(" in s
     assert '"ws1"' not in s and '"ws2"' not in s and '"ws3"' not in s

@@ -74,6 +74,8 @@ Singleton {
 
     function play(c) {
         if (!c || !c.url) return;
-        PlayQueue.playStream(c.url, c.name, c.logo);
+        // a stream plays at once; a channel whose address is a page (a YouTube or a
+        // broadcaster's live page) is read by yt-dlp first (PlayQueue.openLink)
+        PlayQueue.openLink(c.url, c.name, c.logo);
     }
 }

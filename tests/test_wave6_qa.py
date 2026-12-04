@@ -324,6 +324,7 @@ def test_media_stream_allowlist_rejects_local_paths_and_other_schemes():
 var called = [];
 var PlayQueue = {
   playStream: function (u) { called.push(u); },
+  openLink: function (u) { called.push(u); },
   streamSchemes: %s,
   validStreamUrl: null
 };

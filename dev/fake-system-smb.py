@@ -44,6 +44,13 @@ def forced():
 
 log("calls", prog + " " + " ".join(args))
 
+# One `ss` serves both bridges that read SHANI_SS: Samba's ports (-tulpn) here,
+# the network page's listening list (-ltnp) from the network stand-in beside it.
+if prog == "ss" and args != ["-tulpn"]:
+    net = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[0]))), "bin-net", "ss")
+    if os.path.exists(net):
+        os.execv(net, [net] + args)
+
 if prog == "pkexec":
     stdin = sys.stdin.read(65536)
     log("stdin", stdin)

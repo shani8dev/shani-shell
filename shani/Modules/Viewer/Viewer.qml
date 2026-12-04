@@ -479,6 +479,7 @@ AppWindow {
                 IconButton { visible: !win.compactTools || win.photoToolsShown; icon: "media-playback-start"; size: Theme.px(28); tip: Tr.t("Slideshow (S)"); on: Viewer.slideshow; onClicked: Viewer.toggleSlideshow() }
                 IconButton { visible: !win.compactTools || win.photoToolsShown; icon: "view-grid"; size: Theme.px(28); tip: Tr.t("Grid (G)"); on: Viewer.gridMode; onClicked: Viewer.toggleGrid() }
                 IconButton { visible: !win.compactTools || win.photoToolsShown; icon: "view-list"; size: Theme.px(28); tip: Tr.t("Thumbnails (T)"); on: Viewer.showThumbs; onClicked: Viewer.toggleThumbs() }
+                IconButton { visible: (!win.compactTools || win.photoToolsShown) && Paint.formats.test(Viewer.file); icon: "applications-graphics"; size: Theme.px(28); tip: Tr.t("Edit in Paint"); onClicked: Paint.open(Viewer.file) }
                 IconButton { visible: !win.compactTools || win.photoToolsShown; icon: "preferences-desktop-wallpaper"; size: Theme.px(28); tip: Tr.t("Set as wallpaper"); onClicked: Viewer.setWallpaper() }
                 IconButton { visible: !win.compactTools || win.photoToolsShown; icon: "document-save-as"; size: Theme.px(28); tip: Tr.t("Save as…"); onClicked: win.saveAs() }
                 IconButton { visible: !win.compactTools || win.photoToolsShown; icon: "view-fullscreen"; size: Theme.px(28); tip: Tr.t("Full screen (F11)"); on: win.immersive; onClicked: win.immersive = !win.immersive }

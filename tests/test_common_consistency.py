@@ -88,7 +88,7 @@ DISABLED_CUE = {
 DISABLED_GUARD = {
     "Button.qml": "if (root.enabled) root.clicked()",
     "IconButton.qml": "if (root.enabled) root.clicked()",
-    "Choice.qml": "KeyFocus { enabled: root.enabled && root.visible",
+    "Choice.qml": "KeyFocus { enabled: root.enabled === true && root.visible === true",
     "SwitchRow.qml": "if (root.enabled) root.toggled(!root.checked)",
 }
 

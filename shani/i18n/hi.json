@@ -154,7 +154,7 @@
  "Ask Chronoa about this window": "इस विंडो के बारे में Chronoa से पूछें",
  "Ask Chronoa about this…": "इस बारे में Chronoa से पूछें…",
  "Ask Chronoa to explain this error": "यह त्रुटि समझाने को Chronoa से कहें",
- "Ask Chronoa, or describe a task…": "क्रोโนआ से पूछें, या कोई काम बताएँ…",
+ "Ask Chronoa, or describe a task…": "Chronoa से पूछें, या कोई काम बताएँ…",
  "Ask Chronoa…  (Enter to send, Esc to close)": "Chronoa से पूछें… (भेजने के लिए Enter, बंद करने के लिए Esc)",
  "Ask for a job.": "काम माँगें।",
  "Ask me anything": "मुझसे कुछ भी पूछें",
@@ -254,7 +254,6 @@
  "Choose a picture…": "तस्वीर चुनें…",
  "Choose an area to record — Esc cancels": "रिकॉर्ड करने का क्षेत्र चुनें — Esc रद्द करता है",
  "Chronoa": "Chronoa",
- "Chronoa runs it on this machine,\nand asks before anything changes.": "क्रोโนआ इसे इसी मशीन पर चलाता है,\nऔर कुछ भी बदलने से पहले पूछता है।",
  "Chronoa's model is not running on this computer — the text was not sent anywhere.": "Chronoa का मॉडल इस कंप्यूटर पर चल नहीं रहा — पाठ कहीं नहीं भेजा गया।",
  "Classic": "क्लासिक",
  "Clean up the desktop's icons": "डेस्कटॉप के आइकन साफ़ करें",
@@ -1383,7 +1382,6 @@
  "matugen contrast level": "matugen कंट्रास्ट स्तर",
  "matugen source color index (0-3)": "matugen स्रोत रंग सूचकांक (0-3)",
  "max KB": "अधिकतम KB",
- "mic": "माइक",
  "min KB": "न्यूनतम KB",
  "minimise animations": "एनिमेशन कम करें",
  "music": "संगीत",
@@ -1621,5 +1619,6 @@
  "Swipe up from the bottom edge to open your apps. Tap search to find apps, files, and settings.": "ऐप खोलने के लिए नीचे से ऊपर स्वाइप करें। ऐप, फ़ाइलें और सेटिंग खोजने के लिए खोज पर टैप करें।",
  "Switch between apps": "ऐप बदलें",
  "Try a layout, pick a wallpaper, or change how the shell looks.": "लेआउट आज़माएँ, वॉलपेपर चुनें या शेल का रूप बदलें।",
- "Numbers and symbols": "अंक और चिह्न"
+ "Numbers and symbols": "अंक और चिह्न",
+ "Chronoa runs it on this machine and asks before anything changes.": "Chronoa इसे इसी मशीन पर चलाता है, और कुछ भी बदलने से पहले पूछता है।"
 }

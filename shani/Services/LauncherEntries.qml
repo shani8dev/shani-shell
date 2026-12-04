@@ -34,7 +34,8 @@ Singleton {
         { id: "printers", label: "Printers", words: "printers printer print cups default test page queue scanner add", icon: "printer" },
         { id: "sharing", label: "Sharing", words: "sharing share folder network samba smb files public remote nearby localsend airdrop send to phone visible", icon: "folder-remote" },
         { id: "firewall", label: "Firewall", words: "firewall ports services zones open block allow deny firewalld incoming connections", icon: "security-high" },
-        { id: "backup", label: "Backup", words: "backup backups restore earlier versions snapshots time machine history deleted files drive restic", icon: "drive-harddisk" },
+        // ("earlier versions" is the launcher action of that name: it opens the files themselves)
+        { id: "backup", label: "Backup", words: "backup backups restore snapshots time machine drive restic", icon: "drive-harddisk" },
         { id: "boot", label: "Boot & Recovery", words: "boot recovery slot blue green rollback candidate boot failure A B", icon: "system-reboot" },
         { id: "updates", label: "Updates", words: "updates update upgrade channel stable latest rollback firmware fwupd restart reboot version", icon: "software-update-available" },
         { id: "automations", label: "Automations", words: "automations rules when then routines triggers wifi plugged headphones schedule shortcuts", icon: "system-run" },

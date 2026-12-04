@@ -1,4 +1,7 @@
 # Run at both 412×915 and 915×412 with SHANI_FORM_FACTOR=phone.
+# (the default suite runs at a desktop's size: this part is for the phone run only,
+#  SHANI_FORM_FACTOR=phone sh dev/check.sh shell=phone-ui)
+if [ "${SHANI_FORM_FACTOR:-}" = phone ]; then
 waitfor "d['formFactor'] == 'phone' and d['layoutPreset'] == 'phone'" 15 \
     && result phone-ui-profile PASS || result phone-ui-profile FAIL
 
@@ -39,3 +42,4 @@ waitfor "d['dockShown']" 8 && result phone-ui-favorites-return-home PASS || resu
 
 errors=$(grep -aE '(LayoutSwitcher|WindowLayouts|Modules/Tour|Modules/Settings/Settings(Look|Page)|Modules/ControlCenter/).*([Ee]rror:|Binding loop|Unable to assign)' /work/out/logs/qs.log || true)
 [ -z "$errors" ] && result phone-ui-no-layout-errors PASS || result phone-ui-no-layout-errors FAIL "$errors"
+fi

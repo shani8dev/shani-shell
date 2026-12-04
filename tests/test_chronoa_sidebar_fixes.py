@@ -17,10 +17,11 @@ CHRONOA = (ROOT / "shani/Modules/Chronoa/ChronoaSurface.qml").read_text(
 
 def test_sidebar_narrow_close_keeps_window_visible_for_slide_animation():
     """A phone shade (down from the top) must stay mounted until it has slid back up out of view."""
-    assert (
-        "visible: Ui.controlCenter || (!narrow && slide.x < width) || (narrow && slide.y > -slide.height + 1)"
-        in SIDEBAR
-    )
+    # kept for the slide-out: a timer as long as the slide's own exit animation
+    assert "visible: Ui.controlCenter || exitDelay.running" in SIDEBAR
+    assert "Timer { id: exitDelay; interval: Theme.animExit }" in SIDEBAR
+    assert "duration: Ui.controlCenter ? Theme.animEnter : Theme.animExit" in SIDEBAR
+    assert "if (Theme.animExit > 0) exitDelay.restart();" in SIDEBAR
 
 
 def test_sidebar_clears_stale_power_confirm_on_close():

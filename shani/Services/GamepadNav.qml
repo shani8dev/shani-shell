@@ -27,9 +27,11 @@ Singleton {
     readonly property var top: ToplevelManager.activeToplevel
     readonly property bool fullscreen: top?.fullscreen === true
     // InputPlumber, when it manages the controllers, hands the presses over itself (Services/InputPlumber)
-    // a locked session must not be driven by a pad: the actions below open the
-    // launcher, the assistant and workspaces without asking for the password
-    readonly property bool wanted: Settings.loaded && Settings.data.gamepadNav && controllers > 0 && !fullscreen && !InputPlumber.managing && !Lock.locked
+    // a locked session keeps the reader: the d-pad, A and B are keys, and the lock
+    // screen holds the keyboard, so they move between its buttons and type nothing
+    // else. What would open the desktop without the password (the launcher, the
+    // assistant, Quick Settings, the overview, workspaces) is refused in act().
+    readonly property bool wanted: Settings.loaded && Settings.data.gamepadNav && controllers > 0 && !fullscreen && !InputPlumber.managing
     readonly property bool running: reader.running
     property string lastAction: ""        // for the tests
     // a controller drove the desktop lately (the reader says "active" every few seconds
@@ -70,6 +72,8 @@ Singleton {
             root.lastActive = Date.now();
             return;
         }
+        if (Lock.locked && a !== "pointer" && a !== "used")
+            return;
         if (a === "pointer") {
             root.pointer = true;
         } else if (a === "used") {

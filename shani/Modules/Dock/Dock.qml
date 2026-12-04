@@ -33,7 +33,7 @@ PanelWindow {
     // surface and its rounded ends were cut off square. Input stays the dock's
     // own (mask: zone), so the transparent rest takes no clicks.
     implicitWidth: screen ? screen.width : 1920
-    // room for a zoomed icon and its label (140 at 44 px), and the menu above it while open
+    // room for a zoomed icon and its label (147 at 48 px: peak 79 + 68), and the menu above it while open
     implicitHeight: peak + 68 + (menuFor >= 0 ? Math.max(230, menuHeight + 40) : 0)
     color: "transparent"
     readonly property string mode: Settings.data.dockVisibility
@@ -145,7 +145,7 @@ PanelWindow {
             setMenu(-1);
     }
 
-    // parabolic zoom: base (44 px by default) up to about 1.6× right under the
+    // parabolic zoom: base (48 px by default, Settings.dockIconSize) up to about 1.6× right under the
     // pointer, falling off over about two icons either side
     readonly property real base: Settings.data.dockIconSize
     readonly property real peak: Math.round(base * 1.64)

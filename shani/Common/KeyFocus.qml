@@ -91,7 +91,10 @@ Item {
             it = it.nextItemInFocusChain(forward);
             if (!it || it === f)
                 return move(forward ? 1 : -1);
-            if (region(it) !== mine) {
+            // outside any region Tab is the plain next item: treating every
+            // unmarked item as one region trapped Tab between the one marked
+            // region and the item after it (Files' Speed Dial and its drives)
+            if (region(it) !== mine || mine === null) {
                 if (!forward)                 // to the first item of that region, not its last
                     for (let p = it.nextItemInFocusChain(false); p && p !== f && region(p) === region(it); p = p.nextItemInFocusChain(false))
                         it = p;

@@ -7,12 +7,12 @@ gio trash "$fixture"
 waitfor "d['trashCount'] > 0" 5
 ipc focusDock
 i=0
-while [ "$(q "['navFocus']")" != Trash ] && [ "$i" -lt 40 ]; do
+while ! q "['navFocus']" | grep -q "^Trash"  && [ "$i" -lt 40 ]; do
     wtype -k Right
     sleep 0.1
     i=$((i+1))
 done
-if [ "$(q "['navFocus']")" = Trash ]; then
+if q "['navFocus']" | grep -q "^Trash"; then
     wtype -k Menu
     sleep 0.3
     [ "$(q "['trashCount']")" -gt 0 ] && result touch-trash-first-menu-only-arms PASS \

@@ -89,6 +89,17 @@ PanelWindow {
                 placeholder: Tr.t("To — +91 98…")
                 onVisibleChanged: if (visible) { text = Ui.smsTo; (text ? body : to).input.forceActiveFocus(); }
                 onAccepted: body.input.forceActiveFocus()
+                // asked to text someone else while it is open (a text came in, then
+                // "Send a message" to another number): the new address, not the old one
+                Connections {
+                    target: Ui
+                    function onSmsToChanged() {
+                        if (!to.visible) return;
+                        to.text = Ui.smsTo;
+                        body.text = "";
+                        (to.text ? body : to).input.forceActiveFocus();
+                    }
+                }
             }
             TextField {
                 id: body

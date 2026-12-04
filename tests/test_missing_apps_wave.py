@@ -35,7 +35,10 @@ def test_podcasts_service_owns_feeds_playback_and_downloads():
     assert "PlayQueue.validStreamUrl(enc)" in PODCASTS
     assert "PlayQueue.playStream(enc" in PODCASTS
     assert "PlayQueue.open(enc)" in PODCASTS
-    assert '"curl", "-fL", "-o"' in PODCASTS
+    # episodes go through the shell's one download queue (Services/Downloads)
+    assert 'Downloads.add(url, { dir: root.downloadDir().replace(' in PODCASTS
+    assert 'owner: "podcasts"' in PODCASTS
+    assert '"curl"' not in PODCASTS
     assert 'root.run("list", []); }' in PODCASTS
 
 

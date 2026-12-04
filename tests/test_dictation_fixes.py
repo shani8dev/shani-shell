@@ -52,12 +52,15 @@ def test_recorder_failure_does_not_run_stt():
     # fix 2: only a clean exit may reach transcribing; a stale WAV is dropped.
     exited = _object(DICTATION, "onExited: (code, status)")
     failure = exited[
-        exited.index("if (code !== 0)") : exited.index('root.phase = "transcribing"')
+        exited.index("if (code !== 0 && code !== 130)") : exited.index('root.phase = "transcribing"')
     ]
     assert "root.dropWav()" in failure
     assert 'root.phase = "idle"' in failure
     assert "notify-send" in failure
     assert "stt.running" not in failure
+    # our own stop (SIGINT from the button or the 60 s cap) is pw-record's 130:
+    # a recording, not a failure
+    assert "code !== 130" in failure
 
 
 def test_recording_is_bounded_and_exposes_a_countdown():

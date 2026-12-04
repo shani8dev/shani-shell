@@ -24,7 +24,8 @@ def test_recent_media_comes_from_resume_points():
 
 def test_network_stream_uses_playstream():
     assert "function playStreamUrl(" in WINDOW
-    assert r"/^https?:\/\//" in WINDOW and "PlayQueue.playStream(" in WINDOW
+    # through openLink: a stream as it is, a video page read by yt-dlp first
+    assert "PlayQueue.openLink(url)" in WINDOW and "function openLink(" in QUEUE
     assert "id: streamField" in WINDOW and "network-workgroup" in WINDOW
     assert "SHANI_TRANSLATE_URL" not in QUEUE  # sanity: no cross-wiring
 

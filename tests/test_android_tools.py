@@ -73,7 +73,7 @@ def no_backends(monkeypatch, tmp_path):
         "SHANI_BTCTL_LOG",
         "SHANI_OBEX",
         "SHANI_DBUS",
-        "SHANI_BT_AGENT",
+        "SHANI_BT_FINDABLE",
         "SHANI_BACKUP_CANCEL",
     ):
         monkeypatch.delenv(var, raising=False)
@@ -531,10 +531,10 @@ def test_find_without_backends(tmp_path, monkeypatch, capsys):
 def test_findable_agent_and_switch(tmp_path, monkeypatch, capsys):
     no_backends(monkeypatch, tmp_path)
     agent = sh(tmp_path, "agent.sh", "echo '{\"on\":true}'")
-    monkeypatch.setenv("SHANI_BT_AGENT", agent)
+    monkeypatch.setenv("SHANI_BT_FINDABLE", agent)
     assert call(capsys, "findable", "on")["on"] is True
     assert call(capsys, "findable", "state")["on"] is True
-    monkeypatch.delenv("SHANI_BT_AGENT")
+    monkeypatch.delenv("SHANI_BT_FINDABLE")
     monkeypatch.setenv("SHANI_BTCTL", bt_script(tmp_path, discoverable=False))
     assert call(capsys, "findable", "state")["on"] is False
     assert call(capsys, "findable", "maybe")["ok"] is False

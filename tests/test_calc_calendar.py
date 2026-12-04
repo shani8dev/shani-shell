@@ -165,7 +165,8 @@ def test_agenda_open_calendar_is_the_shell_surface():
 
 def test_agenda_writes_fall_back_to_bridge_ask():
     t = (SHANI / "Services/Agenda.qml").read_text()
-    assert 'Bridge.send({ op: "ask"' in t
+    # through Chronoa.ask, which is the bridge's "ask" (Services/Chronoa.qml)
+    assert "Chronoa.ask(fallback)" in t
     assert "no calendar service" in t or "calendar service" in t
 
 

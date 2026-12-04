@@ -29,7 +29,9 @@ Flickable {
         activeFocusOnTab: false
     }
 
-    data: [
+    // in the content (flickableData), so contentX scrolls it - `data` would put
+    // the row on the Flickable itself, where scrolling never moves it
+    flickableData: [
         RowLayout {
             id: actionRow
             x: strip.inset

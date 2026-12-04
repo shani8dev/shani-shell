@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import time
 
 try:
     import gi
@@ -193,6 +194,18 @@ def menu(pid: int, title: str = "") -> dict:
 
 
 def activate(pid: int, path: str, title: str = "") -> dict:
+    # an app's accessibility tree can take a moment to answer on a busy desktop:
+    # look again for up to 3 s before saying the item is gone (inside the
+    # caller's 6 s timeout)
+    end = time.monotonic() + 3
+    while True:
+        out = _activate_once(pid, path, title)
+        if out.get("done") or out.get("error") == "that item cannot be pressed" or time.monotonic() > end:
+            return out
+        time.sleep(0.3)
+
+
+def _activate_once(pid: int, path: str, title: str = "") -> dict:
     app = find_app(pid)
     if app is None:
         return {"error": "the app is gone"}

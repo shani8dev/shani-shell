@@ -80,7 +80,11 @@ pad $B; waitfor "not d['controlCenter']" 3
 # ...and with Down alone, from the top: through every tile and the note to type in
 # (a few lines that must let the d-pad out at their edges), to the same card
 pad $START; waitfor "d['controlCenter'] and d['navFocus'] != ''" 3
-downs=0; until q "['navFocus']" | grep -q "Pad tour" || [ $downs -ge 70 ]; do pad $DOWN 0.12; downs=$((downs+1)); done
+# a text box on the way (the notes' sync folder) brings the screen keyboard, which
+# then has the d-pad; B puts it away and Down goes on, as a person would
+downs=0; until q "['navFocus']" | grep -q "Pad tour" || [ $downs -ge 70 ]; do
+    [ "$(q "['osk']")" = True ] && pad $B 0.3
+    pad $DOWN 0.12; downs=$((downs+1)); done
 q "['navFocus']" | grep -q "Pad tour" && result pad-tour-down-walks-all-of-quick-settings PASS "$downs presses" \
     || result pad-tour-down-walks-all-of-quick-settings FAIL "stopped at '$(q "['navFocus']")' after $downs"
 pad $B; waitfor "not d['controlCenter']" 3 && result pad-tour-quick-settings-b-closes-anywhere PASS || result pad-tour-quick-settings-b-closes-anywhere FAIL "still open"
@@ -98,7 +102,8 @@ pad $X; waitfor "d['windowMenu']" 3 && result pad-tour-app-x-window-menu PASS ||
 sleep 0.4
 [ "$(q "['osk']")" = False ] && result pad-tour-no-keyboard-unasked PASS || result pad-tour-no-keyboard-unasked FAIL "the keyboard came up before a field was reached"
 seen=""; presses=0         # (not i: waitfor counts with that)
-until [ "$(q "['textFocus']")" = True ] || [ $presses -ge 8 ]; do pad $RIGHT 0.3; presses=$((presses+1)); seen="$seen > $(q "['navFocus']")"; done
+# past the window's tabs (the field was the 9th press in Nov 2026)
+until [ "$(q "['textFocus']")" = True ] || [ $presses -ge 12 ]; do pad $RIGHT 0.3; presses=$((presses+1)); seen="$seen > $(q "['navFocus']")"; done
 waitfor "d['osk'] and d['oskPadDriven'] and d['textByKeys']" 3 && result pad-tour-field-brings-keyboard PASS "$presses presses:$seen" \
     || result pad-tour-field-brings-keyboard FAIL "field $(q "['textFocus']"), keyboard $(q "['osk']") pad $(q "['oskPadDriven']"):$seen"
 shot pad-tour-field-keyboard 0.2

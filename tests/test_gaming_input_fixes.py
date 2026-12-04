@@ -39,8 +39,9 @@ def test_gamemode_reevaluates_when_power_saver_ends_or_ppd_appears():
     assert "function onHasPerformanceProfileChanged() { root.evaluate(); }" in GAMEMODE
 
 
-def test_gamepad_nav_stops_while_session_locked():
-    """A connected pad must not open the launcher/assistant over the lock screen."""
+def test_gamepad_nav_refuses_desktop_actions_while_session_locked():
+    """A connected pad must not open the launcher/assistant over the lock screen,
+    yet its d-pad still moves between the lock screen's own buttons."""
     wanted = next(l for l in GAMEPAD.splitlines() if "property bool wanted:" in l)
     for guard in (
         "Settings.loaded",
@@ -48,9 +49,14 @@ def test_gamepad_nav_stops_while_session_locked():
         "controllers > 0",
         "!fullscreen",
         "!InputPlumber.managing",
-        "!Lock.locked",
     ):
         assert guard in wanted, guard
+    assert "Lock.locked" not in wanted
+    act = GAMEPAD[GAMEPAD.index("function act(a) {"):]
+    guard = act.index('if (Lock.locked && a !== "pointer" && a !== "used")')
+    # before any action that opens something
+    for opener in ('a === "launcher"', 'a === "guide"', 'a === "sidebar"', 'a === "overview"', 'a === "menu"'):
+        assert guard < act.index(opener), opener
 
 
 def test_kbd_backlight_auto_off_on_dim_or_lock_and_restores():

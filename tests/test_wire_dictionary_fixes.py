@@ -51,8 +51,10 @@ def test_translate_has_a_dictionary_button_next_to_the_source_field():
     assert "Ui.dictionary = true;" in action
     button = 'Button { text: Tr.t("Dictionary"); flat: true; enabled: input.text.trim() !== ""; onClicked: win.lookUp() }'
     assert button in TRANSLATE
-    # next to the source pane: before, not after, the result pane
-    assert TRANSLATE.index(button) < TRANSLATE.index("id: outText")
+    # with the source text's own actions (Paste, Clear), not the translation's
+    paste = TRANSLATE.index('Button { text: Tr.t("Paste")')
+    clear = TRANSLATE.index('Button { text: Tr.t("Clear")')
+    assert paste < TRANSLATE.index(button) < clear
 
 
 def test_dictionary_seeds_from_clipboard_once_then_clears_it():

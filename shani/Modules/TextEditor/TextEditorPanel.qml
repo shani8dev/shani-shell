@@ -1398,6 +1398,8 @@ AppWindow {
                                     border.color: Theme.accentLine
                                 }
                                 MouseArea {
+                                    // a pointer's way to Go to line - keys have Ctrl+G and the scroll keys
+                                    objectName: "nav:pointer"
                                     anchors.fill: parent
                                     onClicked: {
                                         const line = Math.max(1, Math.min(edit.lineCount,

@@ -33,6 +33,9 @@ export SHANI_CHRONOA_SYSTEMCTL=/work/dev/fake-chronoa-systemctl.py
 export SHANI_CHRONOA_SYSTEMCTL_LOG=/tmp/fake-chronoa-systemctl/calls
 export SHANI_DEVWATCH_TOOL=/work/bridge/devwatch.py SHANI_FEEDS_TOOL=/work/bridge/feeds.py SHANI_MAIL_TOOL=/work/bridge/mail.py SHANI_AUTOSTART_TOOL=/work/bridge/autostart.py SHANI_MEDIAINFO_TOOL=/work/dev/fake-mediainfo.sh SHANI_EXIV2_TOOL=/work/dev/fake-exiv2.sh SHANI_KUNDALI_TOOL=/jyotish/jyotish/kundali.py SHANI_KUNDALI_FORECAST_TOOL=/jyotish/jyotish/kundali_forecast.py SHANI_KUNDALI_PANCHANG_TOOL=/jyotish/jyotish/panchang_times.py SHANI_KUNDALI_TODAY=2026-12-02
 export SHANI_TVCAST_TOOL=/work/bridge/tvcast.py SHANI_TVRECEIVE_TOOL=/work/bridge/tvreceive.py
+export SHANI_FETCH_TOOL=/work/bridge/fetch.py SHANI_TORRENT_TOOL=/work/bridge/torrent_stream.py
+# Help reads docs.shani.dev; the suite never reaches out: a local address (the help part serves a guide there)
+export SHANI_HELP_URL=http://127.0.0.1:53380/docs
 # devices plugged in: the real watcher over recorded udev events (dev/udev/, written
 # into the FIFO /tmp/udev-events by the suite), a second monitor through a niri
 # shim, a gaming mouse (fake ratbagctl), a security key (fake fido2-token and

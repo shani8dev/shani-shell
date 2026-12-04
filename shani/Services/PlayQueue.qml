@@ -34,6 +34,49 @@ Singleton {
     readonly property bool isStream: validStreamUrl(current)
     property var streamNames: ({})
     property string streamPicture: ""
+    // a link from anywhere (the launcher, Live TV, a pasted address): a media file
+    // or stream plays as it is; a page - YouTube, a broadcaster's live page - is
+    // read by yt-dlp for its stream first (bridge/fetch.py resolve)
+    readonly property string fetchTool: ToolPath.of(Quickshell.env("SHANI_FETCH_TOOL"), "fetch.py")
+    readonly property var mediaLink: /\.(m3u8?|mpd|mp4|m4v|mkv|webm|mov|avi|ts|mpe?g|mp3|m4a|aac|ogg|oga|opus|flac|wav)(\?|#|$)/i
+    property bool resolving: false
+    function openLink(url, title, picture) {
+        const u = String(url || "").trim();
+        if (TorrentStream.isTorrent(u)) { TorrentStream.start(u); return; }   // played while it downloads
+        if (!/^https?:\/\//i.test(u)) {
+            if (root.validStreamUrl(u)) root.playStream(u, title, picture);
+            else root.open(u);
+            return;
+        }
+        if (root.mediaLink.test(u.split("?")[0]) || root.mediaLink.test(u)) {
+            root.playStream(u, title, picture);
+            return;
+        }
+        root.error = "";
+        root.shown = true;
+        root.resolving = true;
+        resolver.title = title || "";
+        resolver.picture = picture || "";
+        resolver.running = false;
+        resolver.command = ["python3", root.fetchTool, "resolve", u];
+        resolver.running = true;
+    }
+    Process {
+        id: resolver
+        property string title: ""
+        property string picture: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.resolving = false;
+                let r = {};
+                try { r = JSON.parse(text.trim().split("\n").pop() || "{}"); } catch (e) {}
+                if (r.ok && r.url)
+                    root.playStream(r.url, resolver.title || r.title || r.url, resolver.picture || r.thumbnail || "");
+                else
+                    root.error = r.error ? r.error.charAt(0).toUpperCase() + r.error.slice(1) : Tr.t("That link could not be played");
+            }
+        }
+    }
     function playStream(url, title, picture) {
         const n = Object.assign({}, root.streamNames); n[url] = title || url; root.streamNames = n;
         root.streamPicture = picture || "";
@@ -395,6 +438,7 @@ Singleton {
     // a file ("" just opens the player), a file:// URI, or a folder (its files in order)
     signal opened()
     function open(arg) {
+        if (/^https?:\/\//i.test(String(arg || "").trim()) || TorrentStream.isTorrent(arg)) { root.openLink(arg); return; }
         root.shown = true;
         // reopening the same file is a new viewing: any timing fix belonged to
         // the last one (onCurrentChanged does not fire for the same path)

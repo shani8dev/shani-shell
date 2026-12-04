@@ -48,9 +48,10 @@ def test_software_leftovers_wait_for_load_before_empty_state():
 def test_chronoa_listening_stop_toggles_listening():
     w = read("shani/Modules/Chronoa/ChronoaPanel.qml")
     # The stop button shown while listening must stop listening, not TTS.
-    block = 'visible: panel.state === "listening"'
+    # one microphone button: while listening it is the stop (its icon and tip say so)
+    block = 'tip: panel.state === "listening" ? Tr.t("Stop listening") : Tr.t("Start listening")'
     assert block in w
     idx = w.index(block)
-    nearby = w[idx : idx + 700]
+    nearby = w[idx : idx + 300]
     assert 'panel.action("toggle-listening")' in nearby
     assert 'panel.action("stop-speaking")' not in nearby

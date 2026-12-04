@@ -17,6 +17,12 @@ from types import SimpleNamespace
 
 import pytest
 
+import datetime as _dt
+
+# the stand-in (dev/fake-shani-backup.py) dates its defaults from today
+TODAY = _dt.date.today().isoformat()
+YESTERDAY = (_dt.date.today() - _dt.timedelta(days=1)).isoformat()
+
 ROOT = Path(__file__).resolve().parent.parent
 BRIDGE = ROOT / "bridge" / "backup.py"
 FAKE = ROOT / "dev" / "fake-shani-backup.py"
@@ -90,7 +96,7 @@ def test_list_backups_returns_the_repository_and_calls_backups_json(b):
         "backups": [
             {
                 "id": "ab12cd34",
-                "time": "2026-11-26T21:15:03+05:30",
+                "time": TODAY + "T21:15:03+05:30",
                 "paths": ["/root"],
                 "size": 12345,
             }
@@ -102,7 +108,7 @@ def test_list_backups_returns_the_repository_and_calls_backups_json(b):
             "file": "/root/notes.txt",
         },
         "stale": False,
-        "newest": "2026-11-26T21:15:03+05:30",
+        "newest": TODAY + "T21:15:03+05:30",
     }
     assert logged(b) == ["backups --json"]
 
@@ -136,7 +142,7 @@ def test_snapshot_list_passes_the_path(b):
     assert b.mod.snapshot_list(path) == {
         "ok": True,
         "path": path,
-        "snapshots": ["/home/.snapshots/root/daily-2026-11-26"],
+        "snapshots": ["/home/.snapshots/root/daily-" + TODAY],
         "count": 1,
         "elsewhere": 0,
         "note": None,
@@ -158,7 +164,7 @@ def test_snapshot_create_with_and_without_readonly(b, readonly, extra):
 
 
 def test_snapshot_delete_passes_the_snapshot(b):
-    path = "/home/.snapshots/root/daily-2026-11-26"
+    path = "/home/.snapshots/root/daily-" + TODAY
     assert b.mod.snapshot_delete(path) == {"ok": True, "snapshot": path}
     assert logged(b) == [f"snapshot delete {path} --json"]
 
@@ -169,13 +175,13 @@ def test_home_list_returns_each_snapshot_name_and_path(b):
         "user": "root",
         "snapshots": [
             {
-                "name": "daily-2026-11-26",
-                "path": "/home/.snapshots/root/daily-2026-11-26",
+                "name": "daily-" + TODAY,
+                "path": "/home/.snapshots/root/daily-" + TODAY,
                 "whole": False,
             },
             {
-                "name": "manual-2026-11-25_10-00-00",
-                "path": "/home/.snapshots/root/manual-2026-11-25_10-00-00",
+                "name": "manual-" + YESTERDAY + "_10-00-00",
+                "path": "/home/.snapshots/root/manual-" + YESTERDAY + "_10-00-00",
                 "whole": False,
             },
         ],
@@ -192,8 +198,8 @@ def test_home_snapshot_returns_the_new_path(b):
 
 
 def test_home_remove_passes_the_name(b):
-    assert b.mod.home_remove("daily-2026-11-26") == {"ok": True}
-    assert logged(b) == ["home remove daily-2026-11-26 --json"]
+    assert b.mod.home_remove("daily-" + TODAY) == {"ok": True}
+    assert logged(b) == ["home remove daily-" + TODAY + " --json"]
 
 
 @pytest.mark.parametrize(

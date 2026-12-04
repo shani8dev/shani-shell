@@ -51,7 +51,7 @@ phone's own switches. Nothing here installs or needs an app on the phone.
 
 Every subprocess is overridable for the fakes next to dev/fake-*.py:
 SHANI_ADB, SHANI_ADB_LOG, SHANI_BTCTL, SHANI_OBEX, SHANI_DBUS,
-SHANI_BT_AGENT, SHANI_FAKE_PHONE_DIR (the adb stand-in's phone tree) and
+SHANI_BT_FINDABLE, SHANI_FAKE_PHONE_DIR (the adb stand-in's phone tree) and
 SHANI_BACKUP_CANCEL. Standard library only.
 """
 
@@ -1256,9 +1256,10 @@ def cmd_findable(verb: str) -> dict:
     verb = str(verb or "state").strip().lower()
     if verb not in ("on", "off", "state"):
         return _answer("findable needs on, off or state", on=False)
-    override = _argv("SHANI_BT_AGENT")
+    # its own name: SHANI_BT_AGENT is the pairing agent's (Services/BtAgent), a daemon
+    override = _argv("SHANI_BT_FINDABLE")
     if override:
-        code, out, err = _run("SHANI_BT_AGENT", "", [verb], timeout=30)
+        code, out, err = _run("SHANI_BT_FINDABLE", "", [verb], timeout=30)
         if code != 0:
             return _answer(
                 err.strip() or out.strip() or "could not change discoverability",

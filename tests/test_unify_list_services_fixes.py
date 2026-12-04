@@ -89,7 +89,7 @@ def test_choice_names_fall_back_to_text():
 
 def test_choice_keyboard_nav_reaches_every_usable_instance():
     focus = block(CHOICE, "KeyFocus {")
-    assert "root.enabled && root.visible" in focus
+    assert "root.enabled === true && root.visible === true" in focus
     assert re.search(r"columns:\s*root\.columns", focus)
     assert "onActivated: root.clicked()" in focus
 

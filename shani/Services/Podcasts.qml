@@ -135,48 +135,31 @@ Singleton {
         root.currentFeed = url;
         root.currentEpisode = root.lastEpisode;
         root.saveState();
-        if (PlayQueue.validStreamUrl(enc))
+        const local = root.downloads.find(d => d.url === enc && d.state === "done" && d.path);
+        if (local)
+            PlayQueue.open(local.path);
+        else if (PlayQueue.validStreamUrl(enc))
             PlayQueue.playStream(enc, row.title || url);
         else
             PlayQueue.open(enc);
     }
 
-    // ---- downloads: one Process per file, a row per episode ---------------
-    property var downloads: []          // [{ url, name, state, size }], state: queued|downloading|done|failed
-    property bool dlRunning: false
+    // ---- downloads: the shell's one queue (Services/Downloads), these rows its
+    // episodes. Kept across restarts there, so "Downloaded" survives one, and a
+    // downloaded episode plays from the disk (play() above).
+    readonly property var downloads: Downloads.items.filter(d => d.owner === "podcasts")
+        .map(d => ({ url: d.url, name: d.name, state: d.state === "running" ? "downloading" : d.state, size: d.total, path: d.path }))
     function download(url, name) {
         if (!url) return;
+        if (root.downloads.some(d => d.url === url && d.state !== "failed")) return;
+        const ext = (String(url).split("?")[0].match(/\.(mp3|m4a|aac|ogg|oga|opus|mp4|m4v|webm)$/i) || [""])[0];
         const safe = String(name || url.split("/").pop() || "episode")
             .replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 60);
-        root.downloads = root.downloads.concat([{ url, name: safe, state: "queued", size: 0 }]);
-        if (!root.dlRunning) root.startNext();
-    }
-    function startNext() {
-        const row = root.downloads.find(r => r.state === "queued");
-        if (!row) return;
-        root.dlRunning = true;
-        dl.row = row;
-        dl.command = ["curl", "-fL", "-o", root.downloadDir() + row.name + ".part", row.url];
-        dl.running = true;
+        Downloads.add(url, { dir: root.downloadDir().replace(/\/$/, ""), name: safe + ext, owner: "podcasts" });
     }
     function downloadDir() {
         const p = Quickshell.statePath("podcasts");
         return p.endsWith("/") ? p : p + "/";
-    }
-    Process {
-        id: dl
-        property var row
-        onStarted: root.setDownload(dl.row, "downloading")
-        onExited: code => {
-            const row = root.downloads.find(r => r === dl.row);
-            if (row) row.state = code === 0 ? "done" : "failed";
-            root.dlRunning = false;
-            root.startNext();
-        }
-    }
-    function setDownload(row, state) {
-        const r = root.downloads.find(x => x === row);
-        if (r) r.state = state;
     }
 
     // ---- feeds.py machinery ----------------------------------------------

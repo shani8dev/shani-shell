@@ -114,7 +114,8 @@ var root = {{
     {{ url: "u", id: "2", title: "Ep 2", enclosure: {{}} }}
   ],
   note: "old", lastFeed: "", lastEpisode: "",
-  currentFeed: "", currentEpisode: "", saveState: () => saved++
+  currentFeed: "", currentEpisode: "", saveState: () => saved++,
+  downloads: []
 }};
 {fn(s, "play")}
 play("u", "1");
@@ -231,3 +232,23 @@ def test_podcast_empty_state_has_an_add_feed_action():
     assert "visible: win.shownEpisodes().length === 0" in block
     assert 'actionText: Tr.t("Add a feed")' in block
     assert "onAction: feedField.forceActiveFocus()" in block
+
+
+def test_a_downloaded_episode_plays_from_the_disk():
+    s = src(PODCAST_SERVICE)
+    out = js(
+        f"""
+var played = [];
+var Tr = {{ t: x => x }};
+var PlayQueue = {{ validStreamUrl: u => true, playStream: (u, t) => played.push(["stream", u]), open: u => played.push(["open", u]) }};
+var root = {{
+  episodes: [{{ url: "u", id: "1", title: "Ep 1", enclosure: {{ url: "https://cdn/e1.mp3" }} }}],
+  note: "", lastFeed: "", lastEpisode: "", currentFeed: "", currentEpisode: "", saveState: () => 0,
+  downloads: [{{ url: "https://cdn/e1.mp3", state: "done", path: "/home/me/.local/state/podcasts/Ep_1.mp3" }}]
+}};
+{fn(s, "play")}
+play("u", "1");
+console.log(JSON.stringify(played));
+"""
+    )
+    assert out == [["open", "/home/me/.local/state/podcasts/Ep_1.mp3"]]

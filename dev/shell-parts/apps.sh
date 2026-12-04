@@ -191,12 +191,13 @@ waitfor "d['textEditorFile'] == '$A/my note.txt' and d['textEditorChars'] == 23"
 ipc textEditorSetText "changed here"
 waitfor "d['textEditorUnsaved'] == 1" 3 && result editor-marks-a-change PASS || result editor-marks-a-change FAIL
 # closing the editor keeps the document and its change
+docs0=$(q "['textEditorDocs']")      # what is open already (earlier parts' documents too)
 ipc textEditorClose; sleep 0.5
 app text-editor
 waitfor "d['textEditor'] and d['textEditorUnsaved'] == 1 and d['textEditorChars'] == 12" 5 \
     && result editor-keeps-unsaved-work-when-closed PASS || result editor-keeps-unsaved-work-when-closed FAIL "$(q "['textEditorDocs'], d['textEditorUnsaved'], d['textEditorChars']")"
 # (opening the app again added no empty tab: the document is still in front)
-[ "$(q "['textEditorFile']")" = "$A/my note.txt" ] && [ "$(q "['textEditorDocs']")" = 1 ] && result editor-reopen-adds-no-empty-tab PASS || result editor-reopen-adds-no-empty-tab FAIL "$(q "['textEditorFile'], d['textEditorDocs']")"
+[ "$(q "['textEditorFile']")" = "$A/my note.txt" ] && [ "$(q "['textEditorDocs']")" = "$docs0" ] && result editor-reopen-adds-no-empty-tab PASS || result editor-reopen-adds-no-empty-tab FAIL "$(q "['textEditorFile'], d['textEditorDocs']")"
 ipc textEditorSave
 waitfor "d['textEditorSaved'] == '$A/my note.txt' and d['textEditorUnsaved'] == 0" 5
 [ "$(cat "$A/my note.txt")" = "changed here" ] && result editor-saves PASS || result editor-saves FAIL "file: $(head -c 80 "$A/my note.txt"); $(q "['textEditorError']")"

@@ -119,7 +119,8 @@ ipc filePickerAccept
 waitfor "d['pickerShown'] == False" 5
 click "button:^Restore the chosen backup into the chosen folder$"
 sleep 0.4
-click "button:^Restore the chosen backup into the chosen folder$"
+# armed, the button says what it asks too (Common/ConfirmButton)
+click "button:^Restore the chosen backup into the chosen folder, Copy the backup here\?$"
 waitfor "d['backupLastAction'] == 'restore' and d['backupLastTarget'] == '/tmp/backup-restore2'" 8 \
     && result backup-restore-confirmed PASS "$(q "['backupNote']")" \
     || result backup-restore-confirmed FAIL "$(q "['backupLastAction'], d['backupLastTarget'], d['backupError']")"
@@ -156,7 +157,7 @@ grep -q 'snapshot create / /home/.snapshots/manual-' "$CALLS" \
 shot backup-snapshots-tab 0.5
 click "button:^Delete the snapshot daily-2026-11-26$"
 sleep 0.4
-click "button:^Delete the snapshot daily-2026-11-26$"
+click "button:^Delete the snapshot daily-2026-11-26, Delete this snapshot\?$"
 waitfor "d['backupLastAction'] == 'snapshot-delete' and d['backupSnapCount'] == 1" 6 \
     && result backup-snapshot-delete-confirmed PASS || result backup-snapshot-delete-confirmed FAIL "$(q "['backupLastAction'], d['backupSnapCount'], d['backupError']")"
 

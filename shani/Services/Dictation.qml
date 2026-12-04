@@ -65,7 +65,9 @@ Singleton {
                 root.dropWav();     // cancelled: no STT will read the file
                 return;
             }
-            if (code !== 0) {
+            // our own stop is SIGINT (the button, or timeout's 60 s cap): pw-record
+            // then exits 130 with the recording written - that is a recording
+            if (code !== 0 && code !== 130) {
                 // denied/busy/missing mic: never transcribe a stale or empty WAV
                 root.dropWav();
                 root.phase = "idle";

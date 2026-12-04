@@ -69,7 +69,7 @@ PanelWindow {
         { id: "wsdown", label: Tr.t("Move this workspace down"), icon: "go-down", run: () => { Niri.action("focus-window", "--id", target.id); Niri.action("move-workspace-down"); } },
         ...(Displays.outputs.length > 1 ? [{ id: "wsmonitor", label: Tr.t("Move this workspace to the other monitor"), icon: "video-display",
             run: () => { Niri.action("focus-window", "--id", target.id); Niri.action("move-workspace-to-monitor-next"); } }] : []),
-        ...Niri.workspacesOn(Niri.focusedOutput).map((ws, i) => ({
+        ...Niri.workspacesOn(Niri.focusedOutput, true).map((ws, i) => ({
             id: "ws" + ws.idx, sep: i === 0 && Displays.outputs.length <= 1,
             label: Tr.t("Move to workspace %1", ws.name || ws.idx), icon: "go-next",
             run: () => Niri.action("move-window-to-workspace", "--window-id", target.id, "--focus", "false", String(ws.idx))

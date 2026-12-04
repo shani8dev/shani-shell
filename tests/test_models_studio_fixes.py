@@ -29,7 +29,7 @@ def test_fit_check_is_honest_about_unknown_sizes():
     assert "if (!m) return false;" in body
     assert "MiB" in body and "MiB)$/i.test(m[2])" in body
     assert "? 1024 : 1" in body
-    assert "root.ramAvailable <= 0" in body  # unknown RAM must not block downloads
+    assert "if (!(root.ramAvailable > 0)) return true;" in body  # unknown (or NaN) RAM must not block downloads
 
 
 def test_remove_drops_the_row_and_refreshes_afterward():

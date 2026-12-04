@@ -162,6 +162,8 @@ def test_operator_without_hits_shows_a_state_not_a_fallback():
     assert "return kept.length ? kept : [win.noResults(parsed.text, op)]" in f
     assert '!out.some(s => s.group && s.group !== "meta")' in f
     assert 'out.unshift(win.noResults(q, ""))' in f
+    # ...but not over "Ask Chronoa": that stays the top row Enter runs
+    assert '!out.some(s => s.items.some(i => i.kind === "ask"))' in f
     nores = block(LAUNCHER, "function noResults(text, op) {", "\n    }")
     assert 'title: Tr.t("No results")' in nores
     assert 'kind: "none"' in nores and "run: () => {}" in nores

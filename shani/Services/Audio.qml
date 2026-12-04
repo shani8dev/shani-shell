@@ -15,11 +15,13 @@ Singleton {
     // `sink` is undefined, not null, when Pipewire has no default sink - and
     // `undefined !== null` is true, so the check has to be truthiness
     readonly property bool ready: Pipewire.ready && !!sink && !!sink.audio
-    readonly property real volume: ready ? sink.audio.volume : 0
+    // each read guards the node itself: when the sink goes, these can be
+    // evaluated before `ready` has caught up
+    readonly property real volume: ready && sink && sink.audio ? sink.audio.volume : 0
     // the true level (up to maxVolume); the slider's fill is volume/maxVolume,
     // so its own value*100 readout understates over-amplified levels
     readonly property int realPercent: Math.round(volume * 100)
-    readonly property bool muted: ready ? sink.audio.muted : true
+    readonly property bool muted: ready && sink && sink.audio ? sink.audio.muted : true
     readonly property bool micMuted: source && source.audio ? source.audio.muted : true
     readonly property real micVolume: micNode && micNode.audio ? micNode.audio.volume : 0
 

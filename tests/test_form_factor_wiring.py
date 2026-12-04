@@ -44,6 +44,8 @@ def test_compact_toolbar_keeps_actions_and_keyboard_scrolling():
     source = (ROOT / "shani/Common/AppWindow.qml").read_text()
     strip = (ROOT / "shani/Common/ActionStrip.qml").read_text()
     assert "Flickable.HorizontalFlick" in strip
+    # the row is the Flickable's content, or contentX never moves it
+    assert "flickableData: [" in strip and "    data: [" not in strip
     assert "default property alias content: body.data" in source
     assert "property alias tools: toolStrip.actions" in source
     source = (ROOT / "shani/Common/KeyFocus.qml").read_text()

@@ -101,3 +101,9 @@ RUN pacman -Syu --noconfirm --needed flatpak nix && pacman -Scc --noconfirm \
     && flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
     && flatpak update --appstream --noninteractive flathub \
     && ls /var/lib/flatpak/appstream/flathub/*/active/appstream.xml.gz
+# Downloads, and links in the Media Player and Live TV (bridge/fetch.py): aria2
+# fetches files (shani-tools-network ships it on every image), yt-dlp reads
+# video pages, and libtorrent's Python bindings stream a torrent into the
+# player (libtorrent-rasterbar comes with qBittorrent on the niri image); pytest
+# runs tests/test_fetch.py and test_torrent_stream.py here, where those exist
+RUN pacman -Sy --noconfirm --needed aria2 yt-dlp libtorrent-rasterbar python-pytest && pacman -Scc --noconfirm

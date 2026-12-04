@@ -485,7 +485,10 @@ def test_osk_repeat_timers_stop_when_no_key_is_held():
     assert not re.search(r"Timer\s*\{[^}]*running:\s*true", s, flags=re.S), (
         "an OSK timer runs unconditionally"
     )
-    assert "if (!shown) { autoShown = false; root.stopRepeat(); return; }" in s   # nothing runs while hidden
+    # nothing runs while hidden: a hide resets the input context, which stops repeat
+    shown = s.split("onShownChanged: {", 1)[1].split("}", 1)[0]
+    assert "root.resetInputContext();" in shown
+    assert "stopRepeat();" in source_of(s, "resetInputContext")
     keyboard = src(OSK_KEYBOARD)
     assert "onReleased: { Osk.stopRepeat(); win.endSwipe(); }" in keyboard
     assert "onCanceled: { Osk.stopRepeat(); win.endSwipe(); }" in keyboard

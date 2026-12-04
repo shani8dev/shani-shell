@@ -240,7 +240,11 @@ PanelWindow {
         if (!keys.length)
             return;
         if (!cursor || keys.indexOf(cursor) < 0) {      // first use, or the page changed under it
-            setCursor(nearest(keys, cursorAt.x || cursorAt.y ? cursorAt : centre(keys[0])));
+            // it starts on the first letter, not on the suggestions/tools strip
+            // above the keys (Up reaches that from the top row)
+            const inStrip = k => { for (let p = k.parent; p; p = p.parent) if (p === suggestionBar) return true; return false; };
+            const first = keys.find(k => !inStrip(k)) || keys[0];
+            setCursor(nearest(keys, cursorAt.x || cursorAt.y ? cursorAt : centre(first)));
             return;
         }
         const here = centre(cursor);

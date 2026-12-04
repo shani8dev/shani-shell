@@ -295,12 +295,12 @@ if [ -f "$A11Y" ]; then
     press "switch:^Make this computer findable$" "check box:^Make this computer findable$" \
         && result devices-phone-link-findable-switch PASS || result devices-phone-link-findable-switch FAIL "no findable switch"
 
-    # Forgetting is deliberate: ConfirmButton keeps its accessible name when
-    # armed, so the confirmation is a second press of that same control.
+    # Forgetting is deliberate: the confirmation is a second press of the same
+    # control, which armed says what it asks too (Common/ConfirmButton).
     waitfor "not d['androidBusy'] and d['phoneLinkPaired']" 15
     press "button:^Forget this phone$" \
         && result devices-phone-link-forget-button PASS || result devices-phone-link-forget-button FAIL "no forget button"
-    press "button:^Forget this phone$"
+    press "button:^Forget this phone, Tap again to forget$"
     waitfor "not d['phoneLinkPaired']" 20 \
         && result devices-phone-link-forgets PASS || result devices-phone-link-forgets FAIL "$(q "['phoneLinkPaired'], d['androidNote']")"
     timeout 20 python3 "$A11Y" find "No phone paired" >/dev/null 2>&1 \

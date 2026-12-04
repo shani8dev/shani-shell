@@ -437,7 +437,7 @@ def test_protected_badge_survives_unlock_and_clears_on_a_new_archive():
     assert "root.wasProtected = false;" in body(s, "function open(arg) {")
     assert "wasProtected = false;" in body(s, "function close() {")
     icon = w.split('name: "dialog-password"; size: Theme.px(16)', 1)[0]
-    assert "visible: Archive.wasProtected" in icon
+    assert "visible: !win.shortWindow && Archive.wasProtected" in icon   # (a short window has no room for it)
     assert 'Tr.t("Locked")' in w
     assert "function unlock(pw)" in s  # the existing unlock path is intact
     assert 'root.retry = ""; root.testArchive();' in body(s, "function unlock(pw) {")

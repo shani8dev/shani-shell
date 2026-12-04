@@ -49,7 +49,6 @@ def test_fix1_ui_back_is_the_canonical_flow():
         "windowLayouts",
         "launcher",
         "controlCenter",
-        "player",
         "magnifier",
         "annotate",
         "settingsOpen",

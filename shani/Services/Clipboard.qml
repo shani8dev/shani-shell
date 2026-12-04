@@ -131,7 +131,10 @@ Singleton {
     // picked in the launcher (Win+V's way): onto the clipboard, then pasted into the
     // window the person was in - pictures and formatting too, which typing can't
     function copyAndPaste(entry) {
-        Quickshell.execDetached(["sh", "-c", '"$@" decode "$2" | wl-copy; sleep 0.35; shift 2; exec wtype "$@"'].concat(clip([]), ["sh", entry.id]).concat(pasteKeys()));
+        // named arguments first and the history's command last, so "$@" is only
+        // that command (the keys are fixed words, split on spaces)
+        Quickshell.execDetached(["sh", "-c", 'id="$1"; keys="$2"; shift 2; "$@" decode "$id" | wl-copy; sleep 0.35; exec wtype $keys',
+            "sh", entry.id, pasteKeys().join(" ")].concat(clip([])));
     }
     function setAndPaste(text) {
         Quickshell.execDetached(["sh", "-c", 'printf "%s" "$1" | wl-copy; sleep 0.35; shift; exec wtype "$@"', "sh", text].concat(pasteKeys()));
@@ -141,7 +144,7 @@ Singleton {
         Quickshell.execDetached(["sh", "-c", 'sleep 0.35; exec wtype -- "$1"', "sh", text]);
     }
     function copy(entry) {
-        Quickshell.execDetached(["sh", "-c", '"$@" decode "$2" | wl-copy'].concat(clip([]), ["sh", entry.id]));
+        Quickshell.execDetached(["sh", "-c", 'id="$1"; shift; "$@" decode "$id" | wl-copy', "sh", entry.id].concat(clip([])));
     }
     // pinned texts (Settings.clipPins): above the history, kept through clearing it
     function pin(entry) {
@@ -162,15 +165,16 @@ Singleton {
     // the clipboard without its formatting, pasted where the person was (the
     // launcher closes first so the window behind it has the keyboard again)
     function pastePlain() {
-        Quickshell.execDetached(["sh", "-c", 'sleep 0.35; t=$(wl-paste --no-newline --type text 2>/dev/null) || exit 0; printf "%s" "$t" | wl-copy; sleep 0.1; shift; exec wtype "$@"', "sh"].concat(pasteKeys()));
+        Quickshell.execDetached(["sh", "-c", 'sleep 0.35; t=$(wl-paste --no-newline --type text 2>/dev/null) || exit 0; printf "%s" "$t" | wl-copy; sleep 0.1; exec wtype "$@"', "sh"].concat(pasteKeys()));
     }
 
     // one entry out of the history: cliphist deletes the line it is given
     function remove(entry) {
-        // list through the wrapper, then feed the exact line to `wrap delete`
+        // list, then feed the exact line back to `delete` - both through the same
+        // command (cliphist, or the encrypting wrapper in front of it)
         Quickshell.execDetached(["sh", "-c",
-            'line=$("$@" list | grep -m1 "^$2\\t") || exit 0; printf "%s\\n" "$line" | python3 "$3" wrap delete'
-        ].concat(clip([]), ["sh", entry.id, crypto]));
+            'id="$1"; shift; line=$("$@" list | grep -m1 "^$id\t") || exit 0; printf "%s\\n" "$line" | "$@" delete',
+            "sh", entry.id].concat(clip([])));
         entries = entries.filter(e => e.id !== entry.id);
     }
     // the history and what is on the clipboard now. Not --clear: wl-clip-persist

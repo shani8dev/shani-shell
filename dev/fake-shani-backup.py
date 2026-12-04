@@ -13,6 +13,12 @@ import json
 import os
 import sys
 import re
+import datetime
+
+# dated from today, as a backup that runs every day is: a fixed date read
+# "latest 26 Nov" once that day had passed, and the checks went stale with it
+TODAY = datetime.date.today().isoformat()
+YESTERDAY = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
 
 STATE_PATH = os.environ.get("SHANI_BACKUP_FAKE_STATE", "/tmp/shani-backup-fake.json")
 CALLS_PATH = os.environ.get("SHANI_BACKUP_CALLS", "/tmp/shani-backup-calls.log")
@@ -25,24 +31,24 @@ DEFAULTS = {
     "backups": [
         {
             "id": "ab12cd34",
-            "time": "2026-11-26T21:15:03+05:30",
+            "time": TODAY + "T21:15:03+05:30",
             "paths": ["/root"],
             "size": 12345,
         }
     ],
     "home_snapshots": [
         {
-            "name": "daily-2026-11-26",
-            "path": "/home/.snapshots/root/daily-2026-11-26",
+            "name": "daily-" + TODAY,
+            "path": "/home/.snapshots/root/daily-" + TODAY,
             "whole": False,
         },
         {
-            "name": "manual-2026-11-25_10-00-00",
-            "path": "/home/.snapshots/root/manual-2026-11-25_10-00-00",
+            "name": "manual-" + YESTERDAY + "_10-00-00",
+            "path": "/home/.snapshots/root/manual-" + YESTERDAY + "_10-00-00",
             "whole": False,
         },
     ],
-    "snapshots": ["/home/.snapshots/root/daily-2026-11-26"],
+    "snapshots": ["/home/.snapshots/root/daily-" + TODAY],
     "restore_test": {
         "ok": True,
         "at": 1764167103,

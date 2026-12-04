@@ -43,16 +43,14 @@ def test_listrow_gives_every_row_a_name_and_keyboard_activation():
 
 def test_backup_snapshot_rows_use_listrow_and_keep_both_restore_actions():
     p = read(BACKUP)
-    row = section(
-        p,
-        "delegate: ListRow {",
-        "Text {\n                            Layout.fillWidth: true",
-    )
+    # a snapshot is a ListRow with its actions beside it (one column when compact)
+    row = section(p, "id: snapshotRow", 'Restore a folder from the snapshot from %1')
     assert "delegate: Rectangle" not in p
     assert "rowArea" not in row
+    assert "ListRow {" in row
     assert 'icon: "document-open-recent"' in row
-    assert "title: modelData.displayDate" in row
-    assert "subtitle: modelData.subtitle" in row
+    assert "title: snapshotRow.modelData.displayDate" in row
+    assert "subtitle: snapshotRow.modelData.subtitle" in row
     # restore is destructive: only the explicit buttons fire it
     assert "interactive: false" in row
     assert "Restore a file" in row

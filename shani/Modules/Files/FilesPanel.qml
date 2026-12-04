@@ -3915,7 +3915,7 @@ AppWindow {
     readonly property var shortcutRows: [
         { key: "Ctrl+T", label: Tr.t("New tab") },
         { key: "Ctrl+Shift+T", label: Tr.t("Reopen the last closed tab") },
-        { key: "Ctrl+W / middle click", label: Tr.t("Close tab") },
+        { key: "Ctrl+Shift+W / middle click", label: Tr.t("Close tab") },
         { key: "Ctrl+1…9", label: Tr.t("Go to tab") },
         { key: "Ctrl+L", label: Tr.t("Type a path") },
         { key: "Ctrl+D", label: Tr.t("Bookmark this folder") },

@@ -68,3 +68,6 @@ ipc osk
 waitfor "not d['osk'] and d['oskHeight'] == 0" 4 \
     && result osk-releases-reserved-space PASS || result osk-releases-reserved-space FAIL
 kill "$external_pid" 2>/dev/null || true
+# back to English for the parts after: the keyboard remembers its language, and
+# osk-layout-picker read its keys as Marathi ones
+i=0; while [ "$(q "['oskLang']")" != en ] && [ $i -lt 6 ]; do ipc oskLanguage; sleep 0.3; i=$((i+1)); done

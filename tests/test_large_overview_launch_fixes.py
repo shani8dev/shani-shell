@@ -88,7 +88,9 @@ def test_launcher_colored_filters():
         assert f"id: {fid}" in LAUNCHER
     # the field's pills narrow the answer sections
     assert "model: win.filters" in LAUNCHER
-    assert 'visible: !win.narrow || modelData.id !== "file"' in LAUNCHER
+    # every pill on every screen: a narrow one scrolls the row (ActionStrip)
+    pills = LAUNCHER.split("model: win.filters", 1)[0].rsplit("ActionStrip {", 1)
+    assert len(pills) == 2, "the filter pills are in an ActionStrip"
     assert (
         'return win.filter === "all" ? done : done.filter(s => s.group === win.filter);'
         in LAUNCHER
@@ -144,6 +146,6 @@ def test_emoji_variation_search():
 # --------------------------------------------------------------------------
 def test_bigger_window():
     assert "implicitWidth: Theme.px(780)" in SEARCH  # the overview's field, bigger
-    assert (
-        "Layout.maximumWidth: Theme.px(900)" in LAUNCHER
-    )  # the launcher's field, wider
+    # the launcher's field fills the width between its side insets (no 900 px cap)
+    field = LAUNCHER.split("id: searchSurface", 1)[1][:200]
+    assert "Layout.fillWidth: true" in field and "maximumWidth" not in field

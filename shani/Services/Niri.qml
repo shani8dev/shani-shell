@@ -73,12 +73,14 @@ Singleton {
     // no way back is worse than a spare dot.
     readonly property var hiddenWorkspaceNames: ["minimised"].concat(Settings.data.hiddenWorkspaces || [])
     readonly property bool hideEmptyWorkspaces: Settings.data.hideEmptyWorkspaces !== false
-    function workspacesOn(output) {
+    // keepEmpty: a place to send a window to (the window menu) wants the empty
+    // ones too - the bar leaves them out when hideEmptyWorkspaces is on
+    function workspacesOn(output, keepEmpty) {
         return workspaces.filter(w => {
             if (w.output !== output) return false;
             if (w.is_active || w.is_focused) return true;
             if (hiddenWorkspaceNames.indexOf(w.name) >= 0) return false;
-            if (hideEmptyWorkspaces && w.active_window_id === null) return false;
+            if (hideEmptyWorkspaces && !keepEmpty && w.active_window_id === null) return false;
             return true;
         });
     }
@@ -302,7 +304,7 @@ Singleton {
     // one empty at the end, so that is where a new one is (the dock and the rail)
     function windowsOn(ws) { return ws ? Object.values(windows).filter(x => x.workspace_id === ws.id) : []; }
     function newWorkspaceOn(output) {
-        const all = workspacesOn(output);
+        const all = workspacesOn(output, true);       // the empty one at the end is the new one
         const last = all[all.length - 1];
         if (last && windowsOn(last).length === 0)
             focusWorkspace(last);

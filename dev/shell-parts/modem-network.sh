@@ -46,3 +46,6 @@ ipc settingsAt network "Mobile data"; sleep 1.5; shot modem-settings 0.3
 ipc ussdReply 2
 retry 5 asked '{"ussd_reply":"2"}' && result modem-ussd-answer-sent PASS || result modem-ussd-answer-sent FAIL "$(tail -2 /tmp/modem-answers)"
 ipc closeAll
+# the parts after this one find the usual nmcli again (this shell keeps
+# /tmp/fake-bin first in its PATH; network-zone puts its own in /usr/local/bin)
+rm -f /tmp/fake-bin/nmcli

@@ -112,6 +112,9 @@ TvHome	tv-home
 VideoTrimmerPanel	app-video-trimmer	
 Viewer	app-image-viewer viewer-edit viewer-marks viewer-markup	
 VoiceRecorderPanel	app-voice-recorder	
+DownloadsWindow	app-downloads downloads-list	
+PaintWindow	app-paint	
+HelpWindow	app-help help-page	
 Wallpaper	desktop-light desktop-rest	
 WeatherWindow	app-weather	
 Whiteboard	board-whiteboard	

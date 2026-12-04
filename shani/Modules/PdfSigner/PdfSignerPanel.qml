@@ -147,6 +147,9 @@ AppWindow {
                         font.pixelSize: Theme.type("body")
                     }
                     MouseArea {
+                        // the wheel turns pages (the page buttons do it from keys); no clicks
+                        objectName: "nav:pointer"
+                        acceptedButtons: Qt.NoButton
                         anchors.fill: parent
                         onWheel: w => { if (w.angleDelta.y < 0) PdfViewer.nextPage(); else PdfViewer.prevPage(); }
                     }

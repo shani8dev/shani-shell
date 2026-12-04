@@ -36,8 +36,11 @@ Item {
         enabled: root.enabled
         text: root.armed ? root.armedText : root.text
         kind: root.danger ? "danger" : (root.kind === "outline" ? "outline" : "plain")
-        // a caller's name ("Forget Wi-Fi") must reach AT, not the bare label
-        Accessible.name: root.Accessible.name !== "" ? root.Accessible.name : root.text
+        // a caller's name ("Forget Wi-Fi") must reach AT, not the bare label; armed,
+        // also what it now asks ("Forget Wi-Fi, Tap again"), or a screen reader
+        // never hears that a second press is wanted
+        Accessible.name: root.armed ? (root.Accessible.name !== "" ? root.Accessible.name + ", " + root.armedText : root.armedText)
+                                    : (root.Accessible.name !== "" ? root.Accessible.name : root.text)
         onClicked: root.trigger()
     }
 
@@ -52,7 +55,8 @@ Item {
         tip: root.armed ? root.armedText : (root.tip !== "" ? root.tip : root.text)
         iconColor: root.danger && root.armed ? Theme.danger : Theme.text
         // a caller's name must reach AT, not the bare label/tip
-        accessibleName: root.Accessible.name !== "" ? root.Accessible.name : (root.armed ? root.armedText : (root.tip !== "" ? root.tip : root.text))
+        accessibleName: root.armed ? (root.Accessible.name !== "" ? root.Accessible.name + ", " + root.armedText : root.armedText)
+                                   : (root.Accessible.name !== "" ? root.Accessible.name : (root.tip !== "" ? root.tip : root.text))
         onClicked: root.trigger()
     }
     Timer { id: timer; interval: root.interval; onTriggered: root.armed = false }

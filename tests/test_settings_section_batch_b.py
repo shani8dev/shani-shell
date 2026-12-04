@@ -29,9 +29,13 @@ def test_chronoa_uses_shell_pages_and_starts_the_engine_unit():
     assert 'title: Tr.t("Chronoa\'s own pages")' in s
     assert 'title: Tr.t("The Island")' in s
     assert 'text: Tr.t("Enable Chronoa")' in s
-    assert "Settings.data.chronoaEnabled = on" in s
+    # the switch is the person's choice; setEngine writes it and starts/stops the unit,
+    # and the section's hint says whether the engine is running
     assert "ChronoaEngine.setEngine(on)" in s
-    assert 'checked: ChronoaEngine.service === "active"' in s
+    assert "checked: Settings.data.chronoaEnabled" in s
+    assert 'ChronoaEngine.service === "active" ? Tr.t("The local engine is running.")' in s
+    engine = read("shani/Services/ChronoaEngine.qml")
+    assert "Settings.data.chronoaEnabled = on;" in engine.split("function setEngine(on) {", 1)[1][:200]
     assert "ChronoaInventoryPage" in s
     assert "Ui.chronoaSettingsPage" in s
     for section in (

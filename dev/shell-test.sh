@@ -523,7 +523,9 @@ to_layout() {   # to_layout <id>: press Right until the panel shows that layout
     [ "$(q "['layoutTrying']")" = "$1" ]
 }
 to_layout classic && result layout-tries-classic PASS || result layout-tries-classic FAIL "$(q "['layoutTrying']")"
-to_layout focus && sleep 0.3 || result layout-tries-focus FAIL "$(q "['layoutTrying']")"
+# (Minimal: the dock steps away and the desktop is clear - Focus is the same idea,
+#  but it is offered for projectors and laptops, not this desktop screen)
+to_layout minimal && sleep 0.3 || result layout-tries-minimal FAIL "$(q "['layoutTrying']")"
 # **The keyboard focus can be taken off the panel while niri reloads the config
 # a layout just wrote, and it does not always come back.** Measured 2026-11-07:
 # about one run in five ended here with the panel open at the Focus settings and
@@ -539,7 +541,7 @@ if [ "$(q "['layoutSwitcher']")" = True ] && [ -f "$A11Y" ]; then
     timeout 20 python3 "$A11Y" press "^Keep$" >/dev/null 2>&1
     waitfor "not d['layoutSwitcher']" 3
 fi
-waitfor "d['layoutPreset'] == 'focus' and d['dockHides'] and d['widgets'] == []" 3 && result layout-keeps PASS || result layout-keeps FAIL "$(q "['layoutPreset'], d['dockHides'], d['widgets']")"
+waitfor "d['layoutPreset'] == 'minimal' and d['dockHides'] and d['widgets'] == []" 3 && result layout-keeps PASS || result layout-keeps FAIL "$(q "['layoutPreset'], d['dockHides'], d['widgets']")"
 settings '{}'
 
 # ---- desktop icons: the Desktop folder's files down the left, or stacks by kind ----------
@@ -642,7 +644,7 @@ if [ -f "$A11Y" ]; then
     # ---- the weather, offered in one click when nothing is set ---------------------------
     settings '{}'
     ipc toggleControlCenter; sleep 0.8
-    timeout 20 python3 "$A11Y" press "radio button:^where I am$" >/dev/null 2>&1; sleep 1
+    timeout 20 python3 "$A11Y" press "radio button:^Use my location$" >/dev/null 2>&1; sleep 1
     grep -q '"useLocation": *true' "$SHANI_SHELL_SETTINGS" && result weather-offered-in-one-click PASS || result weather-offered-in-one-click FAIL "useLocation not set"
     ipc closeAll; settings '{}'
 fi
@@ -775,7 +777,7 @@ fi
 notify-send -a "Text Editor" -h string:desktop-entry:org.gnome.TextEditor "Draft saved" "notes.txt"
 waitfor "d['badges'].get('org.gnome.texteditor', 0) >= 1" 3 && result dock-badge-count PASS || result dock-badge-count FAIL "$(q "['badges']")"
 if [ -f "$A11Y" ]; then
-    a=$(timeout 20 python3 "$A11Y" find "button:^Text Editor, 1 notification$" 2>/dev/null | head -1)
+    a=$(timeout 20 python3 "$A11Y" find "button:^Text Editor, 1 notification(, Pinned)?$" 2>/dev/null | head -1)
     [ -n "$a" ] && result dock-badge-announced PASS || result dock-badge-announced FAIL "$(timeout 20 python3 "$A11Y" find "button:Text Editor" 2>&1 | head -3 | tr '\n' ';')"
 fi
 shot 26a-dock-badge 0.2
@@ -785,7 +787,7 @@ le() { gdbus emit --session --object-path /com/canonical/unity/launcherentry/1 -
 le "{'count': <int64 7>, 'count-visible': <true>, 'progress': <0.5>, 'progress-visible': <true>}"
 waitfor "d['launcherEntries'].get('org.gnome.texteditor', {}).get('count') == 7" 3 && result launcher-entry-heard PASS || result launcher-entry-heard FAIL "$(q "['launcherEntries']")"
 if [ -f "$A11Y" ]; then
-    a=$(timeout 20 python3 "$A11Y" find "button:^Text Editor, 7 notifications, 50% done$" 2>/dev/null | head -1)
+    a=$(timeout 20 python3 "$A11Y" find "button:^Text Editor, 7 notifications, 50% done(, Pinned)?$" 2>/dev/null | head -1)
     [ -n "$a" ] && result dock-shows-app-count-and-progress PASS || result dock-shows-app-count-and-progress FAIL "$(timeout 20 python3 "$A11Y" find "button:Text Editor" 2>&1 | head -3 | tr '\n' ';')"
 fi
 shot 26c-dock-progress 0.2
@@ -1081,6 +1083,10 @@ n1=$(q "['notifications']")
 ipc snoozeLatest 0
 waitfor "d['snoozed'] == 1 and d['notifications'] == $n1 - 1" 3 && result notification-snoozed PASS || result notification-snoozed FAIL "$(st)"
 waitfor "d['snoozed'] == 0 and 'Snooze me' in d['notificationSummaries']" 30 && result notification-snooze-returns PASS || result notification-snooze-returns FAIL "$(st)"
+# the first press only asks (Chronoa may be in the cloud): nothing goes out until a second
+ipc summarize
+sleep 1.5
+grep -q "Summarise these notifications" /work/out/logs/mock.log && result notifications-summary-asks-consent-first FAIL "sent before the second press" || result notifications-summary-asks-consent-first PASS
 ipc summarize
 sleep 1.5
 grep -q "Summarise these notifications" /work/out/logs/mock.log && result notifications-summary-asks-chronoa PASS || result notifications-summary-asks-chronoa FAIL
@@ -1439,7 +1445,7 @@ shot 75-settings-about 0.3
 ipc closeAll
 
 # ---- the launcher finds settings by what people call them --------------------------
-for pair in "timezone:Date & language" "time zone:Date & language" "add user:Users" "change password:Your account" "passwords:Password Generator" "default browser:Default apps" "touchpad:Keyboard & input" "hostname:About this computer"; do
+for pair in "timezone:Date & language" "time zone:Date & language" "add user:Users" "change password:Your account" "passwords:Passwords and Keys" "default browser:Default apps" "touchpad:Keyboard & input" "hostname:About this computer"; do
     ipc launcher "${pair%%:*}"
     waitfor "d['topResult'] == '${pair#*:}'" 4 && result "launcher-finds-$(echo ${pair%%:*} | tr ' ' -)" PASS || result "launcher-finds-$(echo ${pair%%:*} | tr ' ' -)" FAIL "$(q "['topResult']")"
 done
@@ -1751,7 +1757,8 @@ printf 'https://shani.dev/qr-check' | wl-copy; sleep 0.5
 ipc launcher "clipboard qr"
 waitfor "d['topResult'] == 'Clipboard as a QR code'" 3
 wtype -k Return
-waitfor "d['qrShown']" 4 && [ "$(zbarimg -q --raw "$(q "['qrImage']")" 2>/dev/null)" = "https://shani.dev/qr-check" ] \
+# the code's image is made after the window shows: wait for it too
+waitfor "d['qrShown'] and d['qrImage'] != ''" 6 && [ "$(zbarimg -q --raw "$(q "['qrImage']")" 2>/dev/null)" = "https://shani.dev/qr-check" ] \
     && result qr-code-decodes PASS || result qr-code-decodes FAIL "$(zbarimg -q --raw "$(q "['qrImage']")" 2>&1 | head -1)"
 shot 93-qr 0.4
 wtype -k Escape
@@ -1834,15 +1841,15 @@ wtype "On my way" -k Return
 sleep 1
 grep -q '"to":"+919822222222","text":"On my way"' /tmp/modem-answers 2>/dev/null && result sms-composer-sends PASS || result sms-composer-sends FAIL "$(cat /tmp/modem-answers 2>&1)"
 
-# ---- the first-login tour: five cards and "Make it yours", Enter through them, remembered --
+# ---- the first-login tour: six cards and "Make it yours", Enter through them, remembered --
 ipc tour
 waitfor "d['tour']" 3 && result tour-opens PASS || result tour-opens FAIL
 shot 91-tour 0.6
-for i in 1 2 3 4 5; do wtype -k Return; sleep 0.3; done
+for i in 1 2 3 4 5 6; do wtype -k Return; sleep 0.3; done
 shot 91b-tour-make-it-yours 0.3
 # its last card opens the layout picker itself (and the tour counts as seen)
 if [ -f "$A11Y" ]; then
-    timeout 20 python3 "$A11Y" press "button:^Desktop layout" >/dev/null 2>&1
+    timeout 20 python3 "$A11Y" press "button:^Screen and layout" >/dev/null 2>&1
     waitfor "d['layoutSwitcher'] and not d['tour']" 3 && result tour-opens-layouts PASS || result tour-opens-layouts FAIL "$(q "['layoutSwitcher'], d['tour']")"
     wtype -k Escape; waitfor "not d['layoutSwitcher']" 3
 else
@@ -2099,7 +2106,8 @@ notify-send -a raise-me "Raise me" "click this"; sleep 1
 if [ -f "$A11Y" ]; then
     # the card is rebuilt as it is raised, so a press can land on an object that
     # has just gone (AT-SPI's "No such object path"): ask again
-    retry 6 python3 "$A11Y" press "^Raise me" >/dev/null 2>&1
+    # (the card's name starts with its app: "raise-me: Raise me")
+    retry 6 python3 "$A11Y" press "(^|: )Raise me$" >/dev/null 2>&1
     focused_app() { niri msg -j focused-window | python3 -c 'import json,sys; print((json.load(sys.stdin) or {}).get("app_id"))'; }
     k=0; until [ "$(focused_app)" = raise-me ] || [ $k -ge 16 ]; do sleep 0.25; k=$((k+1)); done   # raised, however long it takes
     [ "$(focused_app)" = raise-me ] \
@@ -2154,7 +2162,7 @@ settings '{"dockVisibility": "always"}'
 printf 'bin me' > /tmp/bin-me.txt; gio trash /tmp/bin-me.txt 2>/dev/null
 waitfor "d['trashCount'] >= 1" 4 && result dock-trash-sees-it PASS "$(q "['trashCount']")" || result dock-trash-sees-it FAIL "$(q "['trashCount']")"
 if [ -f "$A11Y" ]; then
-    timeout 20 python3 "$A11Y" find "button:^Trash$" >/dev/null 2>&1 && result dock-trash-tile PASS || result dock-trash-tile FAIL
+    timeout 20 python3 "$A11Y" find "button:^Trash(,|$)" >/dev/null 2>&1 && result dock-trash-tile PASS || result dock-trash-tile FAIL
 fi
 gio trash --empty 2>/dev/null
 waitfor "d['trashCount'] == 0" 4 && result dock-trash-empties PASS || result dock-trash-empties FAIL "$(q "['trashCount']")"
@@ -2272,8 +2280,8 @@ niri msg action close-window --id "$(winid written-in-term)" 2>/dev/null
 if [ -f "$A11Y" ]; then
     settings '{"oskLanguages": ["en"]}'
     ipc osk; sleep 1
-    timeout 20 python3 "$A11Y" press "^Keyboard language$" >/dev/null 2>&1; sleep 0.6
-    timeout 20 python3 "$A11Y" find "^Add a language…$" >/dev/null 2>&1 && result osk-globe-offers-languages PASS || result osk-globe-offers-languages FAIL
+    timeout 20 python3 "$A11Y" press "button:^Keyboard layouts$" >/dev/null 2>&1; sleep 0.6
+    timeout 20 python3 "$A11Y" find "^Add a layout…$" >/dev/null 2>&1 && result osk-globe-offers-languages PASS || result osk-globe-offers-languages FAIL
     # the globe's menu holds the keyboard open: Escape it, then close the keyboard for good
     wtype -k Escape 2>/dev/null; sleep 0.3
     ipc osk; waitfor "not d['osk']" 2 || ipc osk
@@ -2402,13 +2410,16 @@ waitfor "not d['dockFocus']" 3 && result keys-dock-escape PASS || result keys-do
 rm -f /tmp/kb-acted; (notify-send -A "go=Open the report" "Keyboard reaches me" "an action" > /tmp/kb-acted) &
 waitfor "'Keyboard reaches me' in d['notificationSummaries']" 4
 ipc toggleControlCenter; sleep 1
-i=0; while [ "$(q "['navFocus']")" != "Open the report" ] && [ $i -lt 60 ]; do wtype -k Down; sleep 0.1; i=$((i+1)); done
+# (Quick Settings is long: the pad's walk through it was 63 presses in Dec 2026)
+i=0; while [ "$(q "['navFocus']")" != "Open the report" ] && [ $i -lt 120 ]; do wtype -k Down; sleep 0.1; i=$((i+1)); done
 wtype -k Return; sleep 1
 [ "$(cat /tmp/kb-acted)" = go ] && result keys-notification-action PASS "$i arrows" || result keys-notification-action FAIL "$(q "['navFocus']")"
 ipc closeAll
 # Settings: the category list by arrows, Enter opens one, Escape closes
 ipc settingsCategory personal; sleep 1.5
-wtype -k Down; sleep 0.3; wtype -k Down; sleep 0.3; wtype -k Return
+# down the list to Notifications by name (the order of the categories changes)
+i=0; while ! q "['navFocus']" | grep -q "^Notifications" && [ $i -lt 30 ]; do wtype -k Down; sleep 0.2; i=$((i+1)); done
+wtype -k Return
 waitfor "d['settingsCat'] == 'notifications'" 3 && result keys-settings-category PASS || result keys-settings-category FAIL "$(q "['navFocus'], d['settingsCat']")"
 wtype -k Escape
 waitfor "not d['settingsOpen']" 3 && result keys-settings-escape PASS || result keys-settings-escape FAIL
@@ -2443,7 +2454,10 @@ press 0x131                                                       # B: back out
 waitfor "not d['controlCenter']" 3 && result pad-nav-b-goes-back PASS || result pad-nav-b-goes-back FAIL
 grep -q "Your controller moves around the desktop" /work/out/logs/qs.log 2>/dev/null || true
 waitfor "'Your controller moves around the desktop' in d['notificationSummaries']" 3 && result pad-nav-hint-once PASS || result pad-nav-hint-once FAIL
-# the screen keyboard open: the pad moves over its keys and types - nothing reaches the app
+# the screen keyboard open: the pad moves over its keys and types - nothing reaches the app.
+# Into the launcher's field: what the keyboard types into an app the shell cannot
+# see is not kept anywhere in it (it may be a password), so there is nothing to read
+ipc launcher ""
 ipc osk; waitfor "d['osk']" 3; sleep 0.5
 press 0x221                                                       # d-pad: the cursor appears
 waitfor "d['oskCursor'] != ''" 3; c1=$(q "['oskCursor']")
@@ -2457,14 +2471,18 @@ waitfor "d['oskTyped'] == ''" 3 && result pad-osk-x-deletes PASS || result pad-o
 for i in 1 2 3; do press 0x221; sleep 0.2; done
 c3=$(q "['oskCursor']")
 press 0x221; sleep 0.2; c4=$(q "['oskCursor']")
-case "$c3" in [a-z]|"") result pad-osk-reaches-the-bottom-row FAIL "'$c3'" ;; *)
-    case "$c4" in [qwertyuiop]) result pad-osk-reaches-the-bottom-row PASS "$c3, then wraps to $c4" ;;
-        *) result pad-osk-reaches-the-bottom-row FAIL "$c3, then $c4 (expected the top row)" ;; esac ;; esac
+# the top row is the suggestions/tools strip above the letters: one more Down from
+# it is the q..p row
+press 0x221; sleep 0.2; c5=$(q "['oskCursor']")
+case "$c3" in [a-zA-Z]|"") result pad-osk-reaches-the-bottom-row FAIL "'$c3'" ;; *)
+    case "$c4$c5" in [qwertyuiopQWERTYUIOP]*|*[qwertyuiopQWERTYUIOP]) result pad-osk-reaches-the-bottom-row PASS "$c3, then wraps to $c4 ($c5)" ;;
+        *) result pad-osk-reaches-the-bottom-row FAIL "$c3, then $c4, $c5 (expected the top row)" ;; esac ;; esac
 shot 41-osk-controller 0.3
 press 0x131                                                       # B: hides it
 waitfor "not d['osk']" 3 && result pad-osk-b-hides PASS || result pad-osk-b-hides FAIL
 press 0x221; sleep 0.4                                            # and the d-pad is the desktop's again
 [ "$(q "['gamepadLast']")" != osk-down ] && result pad-osk-gives-the-pad-back PASS || result pad-osk-gives-the-pad-back FAIL
+ipc closeAll                                                      # (the launcher the keyboard typed into)
 # off in Settings: the reader stops
 settings '{"gamepadNav": false, "gamepadHintDone": true}'
 waitfor "not d['gamepadNavRunning']" 4 && result pad-nav-setting-off-stops-it PASS || result pad-nav-setting-off-stops-it FAIL

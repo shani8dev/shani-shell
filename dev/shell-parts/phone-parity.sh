@@ -4,7 +4,7 @@
 #      the shell's own state (callsCount, messagesPending) and the files the
 #      bridge writes. No service-activation checks here: calls.sh owns those.
 A11Y=${A11Y:-/testbed/lib/a11y_client.py}
-DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/shani-shell"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/chrono-phone"   # the phone service's home (chrono-services)
 CALLS_FILE="$DATA_HOME/calls.json"
 CALLS_BACKUP=/tmp/phone-parity-calls.json
 CONTACTS="$DATA_HOME/contacts"
@@ -88,7 +88,8 @@ if [ -f "$A11Y" ]; then
     # ---- Clear all, then Undo puts the rows back -------------------------------
     phone_press "button:^Clear all call history\$"
     sleep 0.3
-    phone_press "button:^Clear all call history\$" \
+    # armed, a confirm button says what it asks too (Common/ConfirmButton)
+    phone_press "button:^Clear all call history, Tap again to clear\$" \
         && result phone-parity-clear-press PASS \
         || result phone-parity-clear-press FAIL "Clear all was not pressable"
     waitfor "d['callsCount'] == 0" 10 \
@@ -110,7 +111,7 @@ if [ -f "$A11Y" ]; then
     # ---- Delete one row: destructive, two taps --------------------------------
     phone_press "button:^Delete call\$"
     sleep 0.3
-    phone_press "button:^Delete call\$" \
+    phone_press "button:^Delete call, Tap again\$" \
         && result phone-parity-delete-press PASS \
         || result phone-parity-delete-press FAIL "Delete was not pressable"
     waitfor "d['callsCount'] == 2" 10 \

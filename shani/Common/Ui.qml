@@ -33,6 +33,9 @@ Singleton {
     property bool fontFileInstalled: false
     property bool characters: false        // the Characters panel (Modules/Characters)
     property bool voiceRecorder: false     // the Voice Recorder panel (Modules/VoiceRecorder)
+    property bool downloads: false         // the Downloads window (Modules/Downloads)
+    property bool paint: false             // Paint (Modules/Paint)
+    property bool help: false              // Help, the guide from docs.shani.dev (Modules/Help)
     property bool pdfSigner: false            // the Signed panel (Modules/PdfSigner): sign / fill a PDF
     property bool diskUsage: false          // the DiskUsage panel (Modules/DiskUsage): disk treemap
     property bool disks: false              // the Disks app (Modules/Disks): erase, format, encrypt, health
@@ -379,6 +382,9 @@ Singleton {
         fonts = false;
         characters = false;
         voiceRecorder = false;
+        downloads = false;
+        paint = false;
+        help = false;
         pdfSigner = false;
         diskUsage = false;
         disks = false;
@@ -444,7 +450,7 @@ Singleton {
         if (Osk.remote) Osk.cancelRemote();
         else if (Osk.shown) Osk.toggle();
         else if (quickPanel || dockMenu !== "" || windowMenu || ring || switcher || layoutSwitcher
-                 || windowLayouts || launcher || controlCenter || player || magnifier || annotate
+                 || windowLayouts || launcher || controlCenter || magnifier || annotate
                  || settingsOpen || desktopMenu || tour) {
             closeAll();
             settingsOpen = false;

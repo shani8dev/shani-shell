@@ -35,7 +35,13 @@ ipc closeAll
 waitfor "not d['ipBorrowed'] and d['ipDevices'][0].endswith(' 1')" 4 \
     && result inputplumber-closing-gives-it-back PASS || result inputplumber-closing-gives-it-back FAIL "$(q "['ipDevices']"), borrowed $(q "['ipBorrowed']")"
 
-# the screen keyboard open: the controller is the desktop's, and drives the keys
+# the screen keyboard open: the controller is the desktop's, and drives the keys -
+# into a terminal reading one key into a file (what the keyboard types into an app
+# it cannot see is not kept anywhere in the shell: it may be a password)
+command -v winid >/dev/null 2>&1 || winid() { niri msg -j windows | python3 -c "import json,sys; print(next((w['id'] for w in json.load(sys.stdin) if w['app_id'] == '$1'), ''))"; }
+rm -f /tmp/ip-typed; foot --app-id=ip-typed sh -c "stty raw -echo; head -c 1 > /tmp/ip-typed" >/dev/null 2>&1 &
+i=0; until [ -n "$(winid ip-typed)" ] || [ $i -ge 20 ]; do sleep 0.25; i=$((i+1)); done
+niri msg action focus-window --id "$(winid ip-typed)"; sleep 0.5
 ipc osk; waitfor "d['osk']" 3
 waitfor "d['ipBorrowed'] and d['ipDevices'][0].endswith(' 2')" 4 \
     && result inputplumber-osk-borrows-the-pad PASS || result inputplumber-osk-borrows-the-pad FAIL "$(q "['ipDevices']"), borrowed $(q "['ipBorrowed']")"
@@ -43,11 +49,13 @@ before=$(grep -c "^to-game=" $L)
 press ui_down; press ui_right
 c=$(q "['oskCursor']")
 press ui_accept
-waitfor "d['oskTyped'] == '$c'" 3 && [ -n "$c" ] && [ "$(grep -c "^to-game=" $L)" = "$before" ] \
-    && result inputplumber-osk-dpad-and-a-type PASS "$c" || result inputplumber-osk-dpad-and-a-type FAIL "cursor '$c', typed $(q "['oskTyped']"), last $(q "['oskLastPad']")"
+i=0; until [ -s /tmp/ip-typed ] || [ $i -ge 12 ]; do sleep 0.25; i=$((i+1)); done
+[ -n "$c" ] && [ "$(cat /tmp/ip-typed 2>/dev/null)" = "$c" ] && [ "$(grep -c "^to-game=" $L)" = "$before" ] \
+    && result inputplumber-osk-dpad-and-a-type PASS "$c" || result inputplumber-osk-dpad-and-a-type FAIL "cursor '$c', typed '$(cat /tmp/ip-typed 2>/dev/null)', last $(q "['oskLastPad']")"
 press ui_back
 waitfor "not d['osk'] and not d['ipBorrowed']" 4 \
     && result inputplumber-osk-b-hides-and-gives-back PASS || result inputplumber-osk-b-hides-and-gives-back FAIL "osk $(q "['osk']"), borrowed $(q "['ipBorrowed']")"
+niri msg action close-window --id "$(winid ip-typed)" 2>/dev/null
 
 # Settings: what it plays as, and every controller
 ipc settingsAt input in-games; sleep 1.5
