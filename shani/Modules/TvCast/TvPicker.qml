@@ -19,7 +19,6 @@ PanelWindow {
     Region { id: blurArea; item: card; radius: card.radius }
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: visible && !Osk.remote ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    Accessible.name: Tr.t("Play %1 on a TV").arg(TvCast.fileName)
 
     // nothing preselected: a stray Enter must not start a film on someone's TV
     property int sel: -1
@@ -28,6 +27,7 @@ PanelWindow {
     Item {
         anchors.fill: parent
         focus: win.visible
+        Accessible.name: Tr.t("Play %1 on a TV").arg(TvCast.fileName)
         Keys.onEscapePressed: TvCast.close()
         Keys.onDownPressed: win.sel = Math.min(win.sel + 1, TvCast.renderers.length - 1)
         Keys.onUpPressed: win.sel = Math.max(win.sel - 1, 0)

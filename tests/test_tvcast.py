@@ -303,6 +303,19 @@ def test_discover_finds_a_dlna_tv_and_a_chromecast_together(tv, chromecast, tmp_
         p.kill()
 
 
+def test_both_kinds_are_found_every_time(tv, chromecast, tmp_path):
+    """One socket for both searches: two on one port split the answers, and
+    a search missed a TV at random."""
+    p, c = both(tv[0], chromecast[0], tmp_path)
+    try:
+        for _ in range(5):
+            c.send({"op": "discover"})
+            r = c.wait(lambda m: m.get("type") == "renderers")["renderers"]
+            assert sorted(x["kind"] for x in r) == ["chromecast", "dlna"], r
+    finally:
+        p.kill()
+
+
 def test_a_chromecast_plays_the_file_and_takes_every_control(tv, chromecast, media, tmp_path):
     (cports, log), (clip, text) = chromecast, media
     p, c = both(tv[0], cports, tmp_path)

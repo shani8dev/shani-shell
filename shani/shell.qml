@@ -310,6 +310,7 @@ ShellRoot {
             FilePicker.cancel();
             VideoTrimmer.close();
             Share.close();
+            TvCast.close();
             WallpaperStyle.close();
             Chronoa.open = false;
             // these two are windows of their own, not of Ui, and were the pair
@@ -1266,7 +1267,7 @@ ShellRoot {
                 locked: Lock.locked,
                 lockSecure: Lock.secure, lockBusy: Ui.lockBusy,
                 dnd: Notifs.dnd,
-                notifications: Notifs.count,
+                notifications: Notifs.count, notifApps: Notifs.list.map(n => n.appName),
                 notificationSummaries: Notifs.list.map(n => n.summary),
                 popupSummaries: Notifs.popups.map(n => n.summary),
                 popups: Notifs.popups.length,

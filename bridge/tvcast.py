@@ -101,9 +101,28 @@ def ssdp_target():
     return SSDP_GROUP
 
 
-def ssdp_search(wait: float) -> list:
-    """LOCATION of every renderer that answers an M-SEARCH within `wait` seconds."""
-    target = ssdp_target()
+def ssdp_query(wait: float) -> bytes:
+    return ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\n"
+            f"MX: {max(1, int(wait))}\r\nST: {RENDERER}\r\nUSER-AGENT: Linux UPnP/1.0 Shani/1\r\n\r\n").encode()
+
+
+def ssdp_location(data: bytes) -> str:
+    """The LOCATION of an SSDP answer, or "" when it is not one."""
+    head = data.decode("utf-8", "replace").split("\r\n")
+    if not head or not head[0].startswith("HTTP/1.1 200"):
+        return ""
+    for line in head[1:]:
+        k, sep, v = line.partition(":")
+        if sep and k.strip().lower() == "location" and v.strip().startswith("http"):
+            return v.strip()
+    return ""
+
+
+def search(wait: float) -> tuple[list, list]:
+    """Ask for DLNA renderers (SSDP) and Chromecasts (mDNS) from ONE socket, on
+    the one port the firewall opens: two sockets on the same port would split
+    the unicast answers between them, and a search would miss TVs at random.
+    Returns (SSDP locations, mDNS answer packets with their sender)."""
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
@@ -111,36 +130,30 @@ def ssdp_search(wait: float) -> list:
         s.bind(("", PORT))
     except OSError:
         s.bind(("", 0))            # the fixed port taken: answers may meet the firewall
-    msg = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\n"
-           f"MX: {max(1, int(wait))}\r\nST: {RENDERER}\r\nUSER-AGENT: Linux UPnP/1.0 Shani/1\r\n\r\n").encode()
-    found = []
+    locations, dns = [], []
     try:
         for _ in range(2):         # UDP: say it twice
-            s.sendto(msg, target)
+            for packet, target in ((ssdp_query(wait), ssdp_target()), (mdns_query(), mdns_target())):
+                try:
+                    s.sendto(packet, target)
+                except OSError:
+                    pass           # no route for one of them: the other still asks
         end = time.monotonic() + wait
-        while True:
-            left = end - time.monotonic()
-            if left <= 0:
-                break
+        while (left := end - time.monotonic()) > 0:
             s.settimeout(left)
             try:
-                data, _addr = s.recvfrom(8192)
+                data, addr = s.recvfrom(9000)
             except socket.timeout:
                 break
-            head = data.decode("utf-8", "replace").split("\r\n")
-            if not head or " 200 " not in head[0] + " ":
-                continue
-            hdr = {}
-            for line in head[1:]:
-                k, sep, v = line.partition(":")
-                if sep:
-                    hdr[k.strip().lower()] = v.strip()
-            loc = hdr.get("location", "")
-            if loc.startswith("http") and loc not in found:
-                found.append(loc)
+            if data[:5] == b"HTTP/":
+                loc = ssdp_location(data)
+                if loc and loc not in locations:
+                    locations.append(loc)
+            elif len(data) >= 12:
+                dns.append((data, addr[0]))
     finally:
         s.close()
-    return found
+    return locations, dns
 
 
 def describe(location: str) -> dict | None:
@@ -175,18 +188,15 @@ def describe(location: str) -> dict | None:
 
 
 def discover(wait: float = 3.0) -> list:
-    """DLNA renderers (SSDP) and Chromecasts (mDNS), searched at the same time."""
-    casts: list = []
-    t = threading.Thread(target=lambda: casts.extend(mdns_cast(wait)), daemon=True)
-    t.start()
+    """DLNA renderers and Chromecasts, asked for at the same time."""
+    locations, dns = search(wait)
     out, seen = [], set()
-    for loc in ssdp_search(wait):
+    for loc in locations:
         d = describe(loc)
         if d and d["id"] not in seen:
             seen.add(d["id"])
             out.append(d)
-    t.join(wait + 1)
-    for c in casts:
+    for c in mdns_parse(dns):
         if c["id"] not in seen:
             seen.add(c["id"])
             out.append(c)
@@ -499,67 +509,52 @@ def _dns_name(data: bytes, i: int) -> tuple[str, int]:
     return ".".join(labels), (end if jumped else i)
 
 
-def mdns_cast(wait: float) -> list:
-    """Every Chromecast that answers a _googlecast._tcp query: name, host, port, id."""
+def mdns_query() -> bytes:
     q = b"\x00\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00"
     q += b"".join(bytes([len(p)]) + p.encode() for p in "_googlecast._tcp.local".split(".")) + b"\x00"
-    q += struct.pack(">HH", 12, 0x8001)     # PTR, class IN with the unicast-response bit
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 255)
-    try:
-        s.bind(("", PORT))
-    except OSError:
-        s.bind(("", 0))
-    recs: dict = {"srv": {}, "txt": {}, "a": {}, "ptr": set()}
-    try:
-        for _ in range(2):
-            s.sendto(q, mdns_target())
-        end = time.monotonic() + wait
-        while (left := end - time.monotonic()) > 0:
-            s.settimeout(left)
-            try:
-                data, addr = s.recvfrom(9000)
-            except socket.timeout:
-                break
-            try:
-                _id, flags, qd, an, ns_, ar = struct.unpack(">HHHHHH", data[:12])
-                i = 12
-                for _ in range(qd):
-                    _n, i = _dns_name(data, i)
-                    i += 4
-                for _ in range(an + ns_ + ar):
-                    name, i = _dns_name(data, i)
-                    typ, _cls, _ttl, ln = struct.unpack(">HHIH", data[i:i + 10])
-                    i += 10
-                    rd = data[i:i + ln]
-                    if typ == 12:
-                        recs["ptr"].add(_dns_name(data, i)[0])
-                    elif typ == 33:
-                        recs["srv"][name] = (struct.unpack(">H", rd[4:6])[0], _dns_name(data, i + 6)[0])
-                    elif typ == 16:
-                        kv, j = {}, 0
-                        while j < len(rd):
-                            t = rd[j + 1:j + 1 + rd[j]].decode("utf-8", "replace")
-                            j += 1 + rd[j]
-                            k, _, v = t.partition("=")
-                            kv[k] = v
-                        recs["txt"][name] = kv
-                    elif typ == 1 and ln == 4:
-                        recs["a"][name] = socket.inet_ntoa(rd)
-                    i += ln
-                recs.setdefault("from", {}).update({n: addr[0] for n in recs["srv"]})
-            except (struct.error, IndexError):
-                continue
-    finally:
-        s.close()
+    return q + struct.pack(">HH", 12, 0x8001)     # PTR, class IN with the unicast-response bit
+
+
+def mdns_parse(packets: list) -> list:
+    """Every Chromecast in these mDNS answers: name, host, port, id."""
+    recs: dict = {"srv": {}, "txt": {}, "a": {}, "ptr": set(), "from": {}}
+    for data, sender in packets:
+        try:
+            _id, _flags, qd, an, ns_, ar = struct.unpack(">HHHHHH", data[:12])
+            i = 12
+            for _ in range(qd):
+                _n, i = _dns_name(data, i)
+                i += 4
+            for _ in range(an + ns_ + ar):
+                name, i = _dns_name(data, i)
+                typ, _cls, _ttl, ln = struct.unpack(">HHIH", data[i:i + 10])
+                i += 10
+                rd = data[i:i + ln]
+                if typ == 12:
+                    recs["ptr"].add(_dns_name(data, i)[0])
+                elif typ == 33:
+                    recs["srv"][name] = (struct.unpack(">H", rd[4:6])[0], _dns_name(data, i + 6)[0])
+                    recs["from"][name] = sender
+                elif typ == 16:
+                    kv, j = {}, 0
+                    while j < len(rd):
+                        t = rd[j + 1:j + 1 + rd[j]].decode("utf-8", "replace")
+                        j += 1 + rd[j]
+                        k, _, v = t.partition("=")
+                        kv[k] = v
+                    recs["txt"][name] = kv
+                elif typ == 1 and ln == 4:
+                    recs["a"][name] = socket.inet_ntoa(rd)
+                i += ln
+        except (struct.error, IndexError):
+            continue
     out = []
-    for inst in recs["ptr"] | set(recs["srv"]):
-        if inst not in recs["srv"]:
+    for inst in sorted(recs["ptr"] | set(recs["srv"])):
+        if inst not in recs["srv"] or "._googlecast." not in inst + ".":
             continue
         port, target = recs["srv"][inst]
         txt = recs["txt"].get(inst, {})
-        host = recs["a"].get(target) or recs.get("from", {}).get(inst, "")
+        host = recs["a"].get(target) or recs["from"].get(inst, "")
         if not host:
             continue
         out.append({"id": "cast:" + (txt.get("id") or inst), "name": txt.get("fn") or inst.split("._googlecast")[0],

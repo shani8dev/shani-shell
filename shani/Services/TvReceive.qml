@@ -42,9 +42,11 @@ Singleton {
             bridge.running = false;
         }
     }
+    readonly property string askApp: Tr.t("Play on this computer")
     function allow(yes) {
         const p = root.pending;
         root.pending = null;
+        Notifs.dismissApp(root.askApp);      // answered here or in Settings: the ask goes
         if (!p || !yes) return;
         const a = Object.assign({}, root.allowed);
         a[p.from] = true;
@@ -136,7 +138,7 @@ Singleton {
         id: ask
         function offer(m) {
             if (running) return;
-            command = ["notify-send", "-a", Tr.t("Play on this computer"), "-i", "video-display", "-u", "critical", "-w",
+            command = ["notify-send", "-a", root.askApp, "-i", "video-display", "-u", "critical", "-w",
                        "-A", "play=" + Tr.t("Play"), "-A", "no=" + Tr.t("Not now"),
                        Tr.t("%1 wants to play on this computer").arg(m.from), m.title || m.uri.split("/").pop()];
             running = true;

@@ -260,6 +260,12 @@ Singleton {
         }
         onLoadFailed: root.historyRead = true
     }
+    // an app's notifications gone, popups and list: an ask answered elsewhere
+    // (Settings, the window) must not stay up asking
+    function dismissApp(app) {
+        for (const n of server.trackedNotifications.values.slice())
+            if (n.appName === app) { root.popups = root.popups.filter(p => p !== n); n.dismiss(); }
+    }
     function dropPopup(n) {
         popups = popups.filter(p => p !== n);
         if (n && n.transient && n.tracked)

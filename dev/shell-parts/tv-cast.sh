@@ -29,11 +29,11 @@ waitfor "d.get('settingsLoaded') == True" 15 || true
 ipc share "/root/Videos/Holiday clip.mp4"
 waitfor "'Play on a TV' in d['shareTargets']" 5 \
     && result tv-share-offers-video PASS || result tv-share-offers-video FAIL "$(qq "d['shareTargets']")"
-ipc closeAll
+ipc dismissAll
 ipc share /etc/hostname
 waitfor "len(d['shareTargets']) > 0 and 'Play on a TV' not in d['shareTargets']" 5 \
     && result tv-share-not-for-text PASS || result tv-share-not-for-text FAIL "$(qq "d['shareTargets']")"
-ipc closeAll
+ipc dismissAll
 ipc tvPick "/root/Videos/Holiday clip.mp4"
 waitfor "'Living room TV' in d['tvRenderers'] and 'Bedroom TV' in d['tvRenderers']" 12 \
     && result tv-picker-finds-dlna-and-chromecast PASS || result tv-picker-finds-dlna-and-chromecast FAIL "$(qq "d['tvRenderers'], d['tvError'], d['tvScanning']")"
@@ -62,8 +62,8 @@ waitfor "d['tvNow']['position'] == 42" 8 \
 ipc tvControl volume 55
 waitfor "d['tvNow']['volume'] == 55" 8 \
     && result tv-volume PASS || result tv-volume FAIL "$(qq "d['tvNow']")"
-ipc toggleControlCenter; sleep 1; shot tv-media-card 0.3; ipc closeAll
-ipc tvControl stop
+ipc toggleControlCenter; sleep 1; shot tv-media-card 0.3; ipc dismissAll
+ipc tvControl stop 0
 waitfor "d['tvNow']['renderer'] == ''" 8 \
     && result tv-stop PASS || result tv-stop FAIL "$(qq "d['tvNow']")"
 # the same file on the Chromecast
@@ -75,7 +75,7 @@ waitfor "d['tvNow']['status'] == 'playing' and d['tvNow']['kind'] == 'chromecast
 ipc media play-pause
 waitfor "d['tvNow']['status'] == 'paused'" 8 \
     && result tv-chromecast-media-key PASS || result tv-chromecast-media-key FAIL "$(qq "d['tvNow']['status']") $(tail -2 $CASTLOG)"
-ipc tvControl stop
+ipc tvControl stop 0
 waitfor "d['tvNow']['renderer'] == ''" 8 \
     && result tv-chromecast-stop PASS || result tv-chromecast-stop FAIL "$(qq "d['tvNow']")"
 # TVs that are gone: an error in words, not a hang (the stand-ins stopped)
@@ -84,7 +84,7 @@ ipc tvPick "/root/Videos/Holiday clip.mp4"
 waitfor "d['tvScanning'] == False and d['tvRenderers'] == []" 12 \
     && result tv-none-found-says-so PASS || result tv-none-found-says-so FAIL "$(qq "d['tvRenderers'], d['tvScanning']")"
 sleep 0.4; shot tv-picker-none 0.3
-ipc closeAll
+ipc dismissAll
 
 # ---- receiving -----------------------------------------------------------------
 ipc tvReceive true
@@ -103,7 +103,7 @@ echo '{"op":"discover"}' >&7
 retry 10 sh -c 'grep -q "\"renderers\": \[{" /tmp/phone-out'
 RID=$(python3 -c 'import json;print(next(json.loads(l) for l in open("/tmp/phone-out") if "renderers" in l)["renderers"][0]["id"])' 2>/dev/null)
 echo "{\"op\":\"play\",\"id\":\"$RID\",\"path\":\"/tmp/phone-clip.mp4\"}" >&7
-waitfor "d['tvReceivePending'] != ''" 10 \
+waitfor "d['tvReceivePending'] != '' and 'Play on this computer' in d['notifApps']" 10 \
     && result tv-receive-asks-first PASS || result tv-receive-asks-first FAIL "$(qq "d['tvReceivePending'], d['tvReceiveOn']") $(tail -3 /tmp/phone-out)"
 qq "d['playerCurrent']" | grep -q 'phone-clip' \
     && result tv-receive-nothing-before-yes FAIL "it played before the yes" || result tv-receive-nothing-before-yes PASS
@@ -111,6 +111,8 @@ ipc tvReceiveAllow true
 waitfor "'phone-clip' in d['playerCurrent']" 10 \
     && result tv-receive-plays-in-media-player PASS || result tv-receive-plays-in-media-player FAIL "$(qq "d['playerCurrent'], d['tvReceiveUri']")"
 sleep 1.5; shot tv-received 0.3
+waitfor "'Play on this computer' not in d['notifApps']" 5 \
+    && result tv-receive-ask-dismissed-once-answered PASS || result tv-receive-ask-dismissed-once-answered FAIL "$(qq "d['notifApps']")"
 # the phone's pause reaches the player
 echo '{"op":"pause"}' >&7
 # the phone sees where the player is (the receiver's state, read back by tvcast)
@@ -123,4 +125,4 @@ waitfor "d['tvReceiveOn'] == False" 8 \
     && result tv-receive-turns-off PASS || result tv-receive-turns-off FAIL "$(qq "d['tvReceiveOn']")"
 grep -q -- '--remove-port=53320/tcp --remove-port=1900/udp' /tmp/firewall-log \
     && result tv-receive-port-closed PASS || result tv-receive-port-closed FAIL "$(tail -3 /tmp/firewall-log)"
-ipc media stop; ipc closeAll
+ipc media stop; ipc dismissAll
