@@ -99,7 +99,7 @@ ShellRoot {
     ScreenCorners {}
     DesktopWidgets {}
     MoreWidgets {}
-    DesktopIcons {}
+    LazyLoader { active: Settings.loaded && Settings.data.desktopIcons; DesktopIcons {} }
     Bar {}
     Island {}
     // a phone's Back, Home and Recents: made before the dock, so it takes the very
@@ -113,25 +113,26 @@ ShellRoot {
         command: ["sh", "-c", '[ -n "$USER" ] && [ "$(head -n1 "${SHANI_GUEST_MARKER:-/etc/shani/guest}" 2>/dev/null)" = "$USER" ] && notify-send -a "$1" -i avatar-default "$2" "$3"',
                   "sh", Tr.t("Guest"), Tr.t("You are signed in as Guest"), Tr.t("Everything you save or change here is wiped when you sign out.")]
     }
-    QuickPanel {}
+    LazyLoader { active: Ui.quickPanel; QuickPanel {} }
     Variants { model: Quickshell.screens; EdgeStrips {} }
-    OverviewSearch {}
+    LazyLoader { active: Niri.overviewOpen; OverviewSearch {} }
     // surfaces most sessions rarely open are made on first use and dropped after:
-    // 56 MB of an idle desktop (tests: perf-*)
+    // 56 MB of an idle desktop (tests: perf-*); the Quick panel, overview search,
+    // Backup, Lens, file actions, a pinned shot and desktop icons too (Dec 2026)
     LazyLoader { active: Niri.overviewOpen; OverviewStats {} }
     LazyLoader { active: ScreenSaver.active; Cover {} }
     ChargeFx {}
     StartHints {}
-    FileActionsCard {}
+    LazyLoader { active: FileActions.files.length > 0; FileActionsCard {} }
     Sidebar { id: sidebarWin }
     Launcher { id: launcherWin }
     Popups {}
-    BackupPanel {}
-    PinCapture {}
+    LazyLoader { active: Ui.backup; BackupPanel {} }
+    LazyLoader { active: Screenshots.pinned && Screenshots.pinnedPath !== ""; PinCapture {} }
     Osd {}
     Dim {}
     PolkitDialog {}
-    LensPanel {}
+    LazyLoader { active: Lens.phase === "reading" || Lens.phase === "ready" || Lens.phase === "failed"; LensPanel {} }
     LazyLoader { active: Ruler.phase !== "idle"; RulerPanel {} }    Ring {}
     Switcher {}                     // always made: it opens itself on Ui.switcherRequested
     // The surfaces below that say `source:` are the shell's apps and other

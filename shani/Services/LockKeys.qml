@@ -27,9 +27,12 @@ Singleton {
             }
         }
     }
-    // a docked/unplugged keyboard changes the sysfs paths; re-glob slowly
-    // Quickshell Process has no restart() - stop/start is the supported way
-    Timer { interval: 5000; repeat: true; running: true; onTriggered: { discover.running = false; discover.running = true; } }
+    // a docked/unplugged keyboard changes the sysfs paths: look again when a
+    // keyboard comes or goes (Plugged.inputRev) or a known LED stops reading - not
+    // on a timer, which started a shell every 5 s on an idle desktop
+    // (Quickshell Process has no restart(): stop/start is the supported way)
+    function rediscover() { discover.running = false; discover.running = true; }
+    Connections { target: Plugged; function onInputRevChanged() { root.rediscover(); } }
     FileView { id: capsFile; path: root.capsPath; printErrors: false; blockLoading: true }
     FileView { id: numFile; path: root.numPath; printErrors: false; blockLoading: true }
     // an unreadable LED is not "off" - that would fire a false OSD toggle
@@ -49,6 +52,12 @@ Singleton {
             const capsOk = root.readLed(capsFile, root.capsPath, "caps");
             const numOk = root.readLed(numFile, root.numPath, "num");
             if (capsOk || numOk) root.known = true;
+            // its keyboard went away: forget the paths and look again
+            if ((root.capsPath !== "" && !capsOk) || (root.numPath !== "" && !numOk)) {
+                if (!capsOk) root.capsPath = "";
+                if (!numOk) root.numPath = "";
+                root.rediscover();
+            }
         }
     }
 }

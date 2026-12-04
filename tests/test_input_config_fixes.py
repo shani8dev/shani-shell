@@ -34,7 +34,11 @@ def test_failed_led_read_is_not_reported_as_off():
 def test_led_paths_are_rediscovered_after_hotplug_or_resume():
     s = lock_keys()
     assert "id: discover" in s
-    assert "interval: 5000" in s
+    # on an event, not a 5 s timer (it started a shell every 5 s on an idle desktop):
+    # a keyboard came or went, or a known LED stopped reading (re-enumerated on resume)
+    assert "interval: 5000" not in s
+    assert "function onInputRevChanged() { root.rediscover(); }" in s
+    assert "root.rediscover();\n            }" in s
     # Quickshell Process has no restart() — stop/start is the supported way
     assert "discover.running = false; discover.running = true" in s
     # re-globbing is slow; the actual LED polling stays at 500 ms

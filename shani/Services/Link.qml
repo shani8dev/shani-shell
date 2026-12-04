@@ -255,13 +255,34 @@ Singleton {
         }
     }
 
-    // a call can arrive on any line at any time; poll the bridge when it is idle.
-    // A queued job owns the one Process, so never pile another poll onto it.
+    // a call can arrive on any line at any time: the phone service writes the
+    // ringing call to chrono-phone/incoming-call.json (phone/call_state.py). Read
+    // here, in the shell, every 1.5 s - not through link.py: starting Python for
+    // it was 42 programs a minute on an idle desktop (the idle-cost budget is 12).
+    // A ring older than the service's 90 s lifetime is no call, as call_state says.
+    readonly property string ringFile: (Quickshell.env("XDG_STATE_HOME") || ((Quickshell.env("HOME") || "") + "/.local/state")) + "/chrono-phone/incoming-call.json"
+    function ringRead(text) {
+        let row = null;
+        try { row = JSON.parse(text); } catch (e) {}
+        const fresh = row && typeof row === "object" && row.id && Date.now() / 1000 - Number(row.when || 0) <= 90;
+        const next = fresh ? { id: String(row.id), name: row.name || "", number: row.number || "", line: row.line || "", when: row.when } : ({ id: "" });
+        if (next.id !== root.incomingId || (fresh && JSON.stringify(next) !== JSON.stringify(root.incoming))) {
+            root.incoming = next;
+            root.incomingId = next.id;
+        }
+    }
+    FileView {
+        id: ring
+        path: root.ringFile
+        printErrors: false               // no file: no call
+        onLoaded: root.ringRead(text())
+        onLoadFailed: root.ringRead("")
+    }
     Timer {
         interval: 1500
         running: true
         repeat: true
-        onTriggered: if (!job.running && root.pending.length === 0) run("incoming", [])
+        onTriggered: ring.reload()
     }
 
     Component.onCompleted: refresh()

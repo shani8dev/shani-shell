@@ -2025,19 +2025,22 @@ if [ -S /run/cups/cups.sock ]; then
     lpoptions -p Office_Laser -o media=A4 -o sides=one-sided -o print-color-mode=color >/dev/null
     # Add a printer: what the network announces (ippfind stands in: a new one, and
     # Office_Laser's own address, which is set up already and so not offered),
-    # added driverless through polkit (pkexec stands in, writing down what it ran)
+    # added driverless through polkit - the session's pkexec stand-in
+    # (dev/fake-system-env.sh) writes down every call in /tmp/fake-system/pkexec-calls
     A11Y=${A11Y:-/testbed/lib/a11y_client.py}
     if [ -f "$A11Y" ]; then
         printf '#!/bin/sh\nprintf "Hall Printer\\tipp://10.0.0.9/ipp/print\\nOffice Laser\\tfile:///tmp/printed.out\\nHall Printer\\tipps://10.0.0.9/ipp/print\\n"\n' > /usr/local/bin/ippfind
-        printf '#!/bin/sh\necho "$*" > /tmp/pkexec-ran\n' > /usr/local/bin/pkexec
-        chmod +x /usr/local/bin/ippfind /usr/local/bin/pkexec; rm -f /tmp/pkexec-ran
+        chmod +x /usr/local/bin/ippfind
+        PKCALLS=/tmp/fake-system/pkexec-calls; pk0=$(wc -l < $PKCALLS 2>/dev/null || echo 0)
         timeout 20 python3 "$A11Y" press "button:^Add a printer…$" >/dev/null 2>&1
         waitfor "d['printersFound'] == ['Hall Printer']" 6 && result printers-found-on-network PASS || result printers-found-on-network FAIL "$(q "['printersFound']")"
         shot printers-add 0.3
-        timeout 20 python3 "$A11Y" press "radio button:^Hall Printer$" >/dev/null 2>&1; sleep 1
-        [ "$(cat /tmp/pkexec-ran 2>/dev/null)" = "lpadmin -p Hall_Printer -E -v ipp://10.0.0.9/ipp/print -m everywhere" ] \
-            && result printers-add-driverless PASS || result printers-add-driverless FAIL "$(cat /tmp/pkexec-ran 2>&1)"
-        rm -f /usr/local/bin/ippfind /usr/local/bin/pkexec
+        # the chips are made again as the search ends: a press can land on one just gone
+        retry 4 timeout 20 python3 "$A11Y" press "radio button:^Hall Printer$" >/dev/null 2>&1; sleep 1
+        tail -n +$((pk0 + 1)) $PKCALLS 2>/dev/null | grep -qx "lpadmin -p Hall_Printer -E -v ipp://10.0.0.9/ipp/print -m everywhere" \
+            && result printers-add-driverless PASS || result printers-add-driverless FAIL "$(tail -n +$((pk0 + 1)) $PKCALLS 2>&1 | tail -2)"
+        lpadmin -x Hall_Printer 2>/dev/null || true
+        rm -f /usr/local/bin/ippfind
     fi
     ipc closeAll
 else
