@@ -547,6 +547,16 @@ def _du(path: str) -> int:
     return total
 
 
+def flatpak_unused() -> int:
+    """How many runtimes `flatpak uninstall --unused` would remove (dry run).
+    KAAL's unused-app sweep, for runtimes: nothing is removed here."""
+    try:
+        r = _run("uninstall", "--unused", "--dry-run")
+    except OSError:
+        return 0
+    return sum(1 for line in (r.stdout or "").splitlines() if line.startswith("Would"))
+
+
 def leftovers() -> list[dict]:
     base = os.path.join(HOME, ".var", "app")
     if not os.path.isdir(base):
@@ -912,6 +922,10 @@ def main(argv: list[str]) -> int:
             out = skip(args[0], args[1] == "on")
         elif cmd == "catalogue":
             out = catalogue()
+        elif cmd == "unused-remove":
+            return 0 if stream(["uninstall", "--unused", "-y"]) == 0 else 1
+        elif cmd == "unused":
+            out = {"unused": flatpak_unused()}
         elif cmd == "leftovers":
             out = leftovers()
         elif cmd == "leftover-remove" and len(args) == 1:

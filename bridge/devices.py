@@ -177,6 +177,8 @@ def _read_state(name: str) -> dict:
 
 
 def _write_state(name: str, row: dict) -> None:
+    if _read_state(name) == row:
+        return  # unchanged (KAAL's write-if-changed): no rewrite, no mtime bump
     target = _state_path(name)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(target.name + ".tmp")

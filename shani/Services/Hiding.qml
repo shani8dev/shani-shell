@@ -1,11 +1,12 @@
 pragma Singleton
 // When the bar and the dock step aside: each has "always", "smart" or "hide"
 // (Settings barVisibility / dockVisibility). Smart is Plank's intelligent hide
-// and Dash-to-Dock's intellihide - the default most people keep: it stays in
-// view, keeping its space, and steps aside only while a window actually
-// touches it (here: a floating window over it; tiled windows sit inside the
-// space it keeps and fullscreen ones cover it anyway). Pointer at the edge, a
-// menu or a drag, an app asking for attention or the overview bring it back.
+// and Dash-to-Dock's intellihide, and Latte's Dodge Windows - the default most
+// people keep: it stays in view, keeping its space, and steps aside while a
+// floating window touches it or a tiled window is maximized/fullscreen on the
+// workspace (its tile fills the output width; niri sends no flag for either,
+// so the tile size is the tell). Pointer at the edge, a menu or a drag, an app
+// asking for attention or the overview bring it back.
 import Quickshell
 import QtQuick
 import qs.Common
@@ -51,6 +52,24 @@ Singleton {
     // an app asking for attention brings a smart dock back, as Plank does
     readonly property bool urgent: Object.values(Niri.windows).some(w => w.is_urgent)
 
+    // a maximized (or fullscreen) tiled window on this output's active
+    // workspace: a tile filling the output width. Niri sends no flag for
+    // either state (fullscreen tiles at the full output size too), so the
+    // tile size is the tell. The bar, dock and left rail step aside for it,
+    // as Latte's Dodge does.
+    function maximized(output) {
+        const ws = Niri.workspacesOn(output).find(w => w.is_active);
+        if (!ws)
+            return false;
+        const sc = Quickshell.screens.find(s => s.name === output);
+        const ow = sc ? sc.width : 0;
+        if (ow <= 0)
+            return false;
+        return Object.values(Niri.windows).some(w =>
+            w.workspace_id === ws.id && !w.is_floating && w.layout && w.layout.tile_size
+            && w.layout.tile_size[0] >= ow * 0.9);
+    }
+
     // does a floating window on this screen's workspace reach into the top or
     // bottom `band` px, over the part of the edge [x0, x1] the bar or dock takes?
     // height is the screen's. A picture-in-picture in a far corner is beside the
@@ -59,6 +78,8 @@ Singleton {
         const ws = Niri.workspacesOn(output).find(w => w.is_active);
         if (!ws)
             return false;
+        if (maximized(output))
+            return true;
         return Object.values(Niri.windows).some(w => {
             if (w.workspace_id !== ws.id)
                 return false;

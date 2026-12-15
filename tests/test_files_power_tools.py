@@ -131,6 +131,20 @@ def test_save_tree_writes_file_and_reports_bad_destination(tmp_path):
     assert "error" in files.save_tree(str(root), "")
 
 
+def test_save_tree_unchanged_keeps_the_file(tmp_path):
+    # KAAL's write-if-changed: re-saving the same tree writes zero bytes
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "a.txt").write_text("x")
+    out = tmp_path / "tree.txt"
+    files.save_tree(str(root), str(out))
+    before = out.stat()
+    r = files.save_tree(str(root), str(out))
+    assert r["saved"] == str(out.resolve())
+    after = out.stat()
+    assert (before.st_mtime_ns, before.st_ino) == (after.st_mtime_ns, after.st_ino)
+
+
 def test_tree_accepts_subcommand_and_flag_forms_over_argv(tmp_path):
     root = tmp_path / "root"
     root.mkdir()

@@ -63,6 +63,19 @@ def test_read_marks_a_thread_read_and_persists_it(monkeypatch, tmp_path):
     assert link._read_state() == {"t1"}
 
 
+def test_rereading_a_thread_writes_nothing(monkeypatch, tmp_path):
+    """Marking an already-read thread read again leaves the state file alone."""
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    rows = [Message("t1", "+4471", False)]
+    monkeypatch.setattr(link, "phone", FakePhone(rows))
+    assert link.cmd_read("t1") == {"ok": True, "error": ""}
+    f = tmp_path / "shani-shell" / "link-read.json"
+    before = f.stat()
+    assert link.cmd_read("t1") == {"ok": True, "error": ""}
+    after = f.stat()
+    assert (before.st_mtime_ns, before.st_ino) == (after.st_mtime_ns, after.st_ino)
+
+
 def test_no_thread_match_opens_a_new_composer():
     """Fix 2: a number without a thread opens the existing composer, not nothing."""
     win = (ROOT / "shani/Modules/Messages/MessagesWindow.qml").read_text()

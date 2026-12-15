@@ -449,8 +449,9 @@ def cmd_read(thread: str) -> dict:
         path = _read_state_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         seen = _read_state()
-        seen.add(str(thread))
-        path.write_text(json.dumps(sorted(seen)), encoding="utf-8")
+        if str(thread) not in seen:  # already read: write nothing
+            seen.add(str(thread))
+            path.write_text(json.dumps(sorted(seen)), encoding="utf-8")
     except Exception as exc:  # noqa: BLE001 - a full disk must not read as a crash
         return _ok(str(exc)[:160])
     return _ok()

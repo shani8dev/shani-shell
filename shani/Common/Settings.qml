@@ -217,7 +217,7 @@ Singleton {
             // and Dash-to-Dock's default) | hide (until the pointer asks)
             property string dockVisibility: "smart"
             property bool leftRail: true                 // the workspaces down the left edge (else in the dock)
-            property string barVisibility: "always"
+            property string barVisibility: "smart"     // as the dock: stays, but steps aside for a maximized window
             // which edge the bar is on: "auto" (the screen's kind decides - a
             // classroom board's bar is at the bottom, within reach) | "top" | "bottom"
             property string barEdge: "auto"
@@ -230,7 +230,8 @@ Singleton {
             // the layout last used there (Services/Docking)
             property bool layoutFollowsDock: true
             property var layoutByDock: ({})
-            property int dockIconSize: 48            // Plank's and the macOS dock's size; the zoom peaks at about 1.6×
+            property int dockIconSize: 48            // Plank's and the macOS dock's size
+            property real dockZoom: 0.12             // hover swell above base size (0 = flat, like Latte's Zoom on Hover)
             // desktop-entry ids, in order; ones not installed are skipped
             // what the image ships: Files, Vivaldi (Flatpak), the terminal, Chronoa, Text Editor (Flatpak)
             property string reopenApps: "ask"           // at sign-in, the apps open at the last one: ask | always | never

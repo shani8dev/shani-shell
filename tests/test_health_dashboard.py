@@ -157,6 +157,20 @@ def test_watch_connect_writes_the_fake_and_the_phone_setting(tmp_path, monkeypat
     assert h.cmd_watch_connect("perhaps")["ok"] is False
 
 
+def test_watch_connect_unchanged_state_writes_nothing(tmp_path, monkeypatch):
+    # KAAL's write-if-changed: setting the state it already is leaves the file alone
+    watch = tmp_path / "fake-watch.json"
+    watch.write_text(json.dumps(FAKE), encoding="utf-8")
+    h = module()
+    monkeypatch.setenv("SHANI_WATCH_FAKE", str(watch))
+    monkeypatch.setattr(h, "_module", lambda name: None)
+    assert h.cmd_watch_connect("on")["connected"] is True
+    before = watch.stat()
+    assert h.cmd_watch_connect("on")["connected"] is True
+    after = watch.stat()
+    assert (before.st_mtime_ns, before.st_ino) == (after.st_mtime_ns, after.st_ino)
+
+
 def test_watch_connect_works_without_a_fake_or_a_phone(tmp_path, monkeypatch):
     h = module()
     monkeypatch.delenv("SHANI_WATCH_FAKE", raising=False)

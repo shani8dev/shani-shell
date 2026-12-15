@@ -72,6 +72,12 @@ Singleton {
         root.scanResult = null;
         run(["badblocks", device]);
     }
+    // NTFS repair (ntfsfix on an unmounted volume): the write counterpart of
+    // the read-only check; the caller confirms twice in the window
+    function ntfsRepair(device) {
+        root.scanResult = null;
+        run(["ntfs-repair", device]);
+    }
 
     // Encrypt: LUKS format + open + create filesystem inside
     // fstype: the filesystem to create inside the encrypted container
@@ -272,6 +278,9 @@ Singleton {
                     root.benchmarkResult = r;
                 } else if (cmd === "fsck" || cmd === "badblocks") {
                     root.scanResult = { command: cmd, device: dev, ok: r.ok !== false, output: String(r.output || "") };
+                } else if (cmd === "ntfs-repair") {
+                    root.scanResult = { command: cmd, device: dev, ok: !!r.ok,
+                        output: r.error || String(r.output || "") };
                 } else if (cmd === "relabel") {
                     root.scanResult = { command: cmd, device: dev, ok: !!r.ok,
                         output: r.error || Tr.t("Label changed to %1", r.label || "") };

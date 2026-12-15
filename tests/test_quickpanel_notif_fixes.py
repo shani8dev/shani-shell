@@ -51,6 +51,11 @@ def test_group_clear_buttons_name_their_app():
     assert 'Accessible.name: Tr.t("Clear all from %1").arg(group.modelData.app)' in SB
 
 
+def test_earlier_history_is_capped_in_the_sidebar():
+    """50 stored rows must not bury the sidebar; the header still counts them."""
+    assert ").slice(0, 8)" in SB
+
+
 def test_earlier_clear_actions_are_named_for_assistive_tech():
     """The bulk clear and the per-row tap-to-clear must be understandable aloud."""
     assert 'Accessible.name: Tr.t("Clear all earlier notifications")' in SB

@@ -497,6 +497,13 @@ AppWindow {
         else keys.forceActiveFocus();
     }
 
+    // folder colours (KAAL's tint swatches, kept small: a dot on the tile)
+    readonly property var folderTints: ({ red: "#e05252", orange: "#e08a3c", green: "#43a65a", blue: "#4a7fd6", purple: "#9a62c9" })
+    function folderTint(p) {
+        const c = Files.folderColorOf(p);
+        return c === "" ? "transparent" : (folderTints[c] || "transparent");
+    }
+
     // entries the surface actually shows after the folders-only filter
     property var visibleEntries: []
     property var splitVisibleEntries: []
@@ -1321,6 +1328,14 @@ AppWindow {
                                     border.width: Files.isSelected(cell.modelData.path) ? 1 : 0
                                     border.color: Theme.accentLine
                                 }
+                                Rectangle {
+                                    visible: cell.modelData.isDir && win.folderTint(cell.modelData.path) !== "transparent"
+                                    anchors.right: parent.right; anchors.rightMargin: Theme.px(10)
+                                    anchors.top: parent.top; anchors.topMargin: Theme.px(10)
+                                    width: Theme.px(10); height: Theme.px(10); radius: Theme.px(5)
+                                    color: win.folderTint(cell.modelData.path)
+                                    border.width: 1; border.color: Theme.stroke
+                                }
                                 ColumnLayout {
                                     anchors.fill: parent
                                     anchors.margins: Theme.px(8)
@@ -1401,7 +1416,7 @@ AppWindow {
                                 }
                                 KeyFocus {
                                     id: cellFocus
-                                    name: cell.modelData.name + (cell.modelData.isDir ? ", " + Tr.t("folder") : "")
+                                    name: cell.modelData.name + (cell.modelData.isDir ? ", " + Tr.t("folder") : "") + (win.folderTint(cell.modelData.path) !== "transparent" ? ", " + Files.folderColorOf(cell.modelData.path) : "")
                                     columns: Math.max(1, Math.floor(grid.width / grid.cellWidth))
                                     ordered: grid.orderedFocus
                                     onActivated: Files.openEntry(cell.modelData.path)
@@ -1451,6 +1466,12 @@ AppWindow {
                                     anchors.rightMargin: Theme.px(10)
                                     spacing: Theme.px(10)
                                     FileIcon { entry: row.modelData; thumbnail: Files.thumbs[row.modelData.path] || ""; size: Theme.px(20) }
+                                    Rectangle {
+                                        visible: row.modelData.isDir && win.folderTint(row.modelData.path) !== "transparent"
+                                        width: Theme.px(9); height: Theme.px(9); radius: Theme.px(4.5)
+                                        color: win.folderTint(row.modelData.path)
+                                        border.width: 1; border.color: Theme.stroke
+                                    }
                                     Text {
                                         Layout.fillWidth: true
                                         text: row.modelData.name
@@ -1522,7 +1543,7 @@ AppWindow {
                                     onDoubleClicked: Files.openEntry(row.modelData.path)
                                 }
                                 KeyFocus {
-                                    name: row.modelData.name + (row.modelData.isDir ? ", " + Tr.t("folder") : "")
+                                    name: row.modelData.name + (row.modelData.isDir ? ", " + Tr.t("folder") : "") + (win.folderTint(row.modelData.path) !== "transparent" ? ", " + Files.folderColorOf(row.modelData.path) : "")
                                     onActivated: Files.openEntry(row.modelData.path)
                                     peekable: true
                                     onPeek: QuickLook.open(row.modelData.path, Files._paths)
@@ -1708,6 +1729,14 @@ AppWindow {
                                         color: Files.isSplitSelected(scell.modelData.path) ? Theme.accentSoft
                                              : (scellArea.containsMouse ? Theme.hover : "transparent")
                                     }
+                                    Rectangle {
+                                        visible: scell.modelData.isDir && win.folderTint(scell.modelData.path) !== "transparent"
+                                        anchors.right: parent.right; anchors.rightMargin: Theme.px(8)
+                                        anchors.top: parent.top; anchors.topMargin: Theme.px(8)
+                                        width: Theme.px(10); height: Theme.px(10); radius: Theme.px(5)
+                                        color: win.folderTint(scell.modelData.path)
+                                        border.width: 1; border.color: Theme.stroke
+                                    }
                                     ColumnLayout {
                                         anchors.fill: parent
                                         anchors.margins: Theme.px(6)
@@ -1765,7 +1794,7 @@ AppWindow {
                                         onDoubleClicked: { Files.splitPath = scell.modelData.path; splitDir.reload(); }
                                     }
                                     KeyFocus {
-                                        name: scell.modelData.name
+                                        name: scell.modelData.name + (win.folderTint(scell.modelData.path) !== "transparent" ? ", " + Files.folderColorOf(scell.modelData.path) : "")
                                         onActivated: { Files.splitPath = scell.modelData.path; splitDir.reload(); }
                                     }
                                 }
@@ -2624,9 +2653,38 @@ AppWindow {
             propsCapacity.running = false;
             Qt.callLater(function () { if (propsCapacity.forPath === path) propsCapacity.running = true; });
         }
+        // the file's SHA-256 (KAAL's Inspector checksum), streamed by the
+        // bridge on demand: one regular file only, never for a folder
+        property string sha256: ""
+        readonly property bool hashable: !p.loading && p.path && p.path.indexOf("/") === 0 && p.type !== "folder" && !p.linkTarget
+        function probeHash() {
+            propsBox.sha256 = "";
+            if (!propsBox.hashable) return;
+            const path = propsBox.p.path;
+            propsHash.forPath = path;
+            propsHash.command = ["python3", Files.tool, "sha256", path];
+            propsHash.running = false;
+            Qt.callLater(function () { if (propsHash.forPath === path) propsHash.running = true; });
+        }
+        Process {
+            id: propsHash
+            property string forPath: ""
+            stdout: SplitParser {
+                onRead: line => {
+                    if (propsHash.forPath !== propsBox.p.path) return;
+                    let r = null;
+                    try { r = JSON.parse(line); } catch (e) { return; }
+                    if (typeof r.sha256 === "string") propsBox.sha256 = r.sha256;
+                }
+            }
+            onExited: code => {
+                if (code !== 0 || propsHash.forPath !== propsBox.p.path)
+                    propsBox.sha256 = "";
+            }
+        }
         Connections {
             target: Files
-            function onPropsChanged() { if (propsBox.visible && !propsBox.p.loading) propsBox.probeCapacity(); }
+            function onPropsChanged() { if (propsBox.visible && !propsBox.p.loading) { propsBox.probeCapacity(); propsBox.probeHash(); } }
         }
         Process {
             id: propsCapacity
@@ -2680,7 +2738,8 @@ AppWindow {
                     propsBox.row(propsBox.p.btimeIsCtime ? Tr.t("Changed (inode)") : Tr.t("Created"), propsBox.p.btime ? Files.formatTime(propsBox.p.btime) : ""),
                     propsBox.row(Tr.t("Opened"), propsBox.p.atime ? Files.formatTime(propsBox.p.atime) : ""),
                     propsBox.row(Tr.t("Owner"), propsBox.p.owner ? propsBox.p.owner + (propsBox.p.group && propsBox.p.group !== propsBox.p.owner ? " · " + propsBox.p.group : "") : ""),
-                    propsBox.row(Tr.t("Permissions"), propsBox.p.mode || "")
+                    propsBox.row(Tr.t("Permissions"), propsBox.p.mode || ""),
+                    propsBox.row(Tr.t("SHA-256"), propsBox.sha256)
                 ].filter(r => r)
                 RowLayout {
                     required property var modelData
@@ -4088,6 +4147,12 @@ AppWindow {
         items.push(Files.isStarred(e.path)
             ? { label: Tr.t("Unstar"), icon: "non-starred", danger: false, run: () => Files.setStar(chosen, false) }
             : { label: Tr.t("Star"), icon: "starred", danger: false, run: () => Files.setStar(chosen, true) });
+        if (e.isDir) {
+            const tints = [["", Tr.t("No colour")], ["red", Tr.t("Red")], ["orange", Tr.t("Orange")], ["green", Tr.t("Green")], ["blue", Tr.t("Blue")], ["purple", Tr.t("Purple")]];
+            for (const [name, label] of tints)
+                items.push({ label: Tr.t("Folder colour: %1").arg(label), icon: "folder", danger: false, keep: true,
+                             run: () => Files.setFolderColor(e.path, name) });
+        }
         if (e.isDir)
             items.push({ label: Tr.t("Open in terminal"), icon: "utilities-terminal", danger: false, run: () => Files.openTerminal(e.path) });
         if (e.image)

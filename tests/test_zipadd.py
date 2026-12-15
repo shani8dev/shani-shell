@@ -8,6 +8,7 @@ one; and the archive is still a valid zip afterwards.
 """
 
 import importlib.util
+import os
 import sys
 import zipfile
 from pathlib import Path
@@ -103,6 +104,22 @@ def test_the_archive_is_still_valid_after_adding(tmp_path):
     assert zipfile.is_zipfile(arc)
     with zipfile.ZipFile(arc) as z:
         assert z.testzip() is None
+
+
+def test_incompressible_files_are_stored_not_deflated(tmp_path):
+    # KAAL's entropy skip: random bytes and already-compressed media store
+    # as-is; text still deflates
+    arc = make_zip(tmp_path / "a.zip", {"one.txt": "one"})
+    rnd = tmp_path / "rand.bin"
+    rnd.write_bytes(os.urandom(50000))
+    txt = tmp_path / "note.txt"
+    txt.write_text("hello hello hello " * 200)
+    zipadd.cmd_add(str(arc), [str(rnd), str(txt)])
+    with zipfile.ZipFile(arc) as z:
+        by_name = {i.filename: i.compress_type for i in z.infolist()}
+        assert by_name["rand.bin"] == zipfile.ZIP_STORED
+        assert by_name["note.txt"] == zipfile.ZIP_DEFLATED
+        assert z.read("rand.bin") == rnd.read_bytes()
 
 
 def test_no_file_is_left_behind(tmp_path):

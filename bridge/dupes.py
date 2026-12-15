@@ -12,6 +12,7 @@ compared by their first 64 KB, then whole (BLAKE2) - so two files are only calle
 the same when every byte is. Empty files are not duplicates of anything. Nothing
 is deleted here: Disk Usage marks, the person reviews, gio trash moves.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -19,7 +20,16 @@ import json
 import os
 import sys
 
-SKIP = {"node_modules", "__pycache__", "target", "build", "dist", "venv", ".venv", "site-packages"}
+SKIP = {
+    "node_modules",
+    "__pycache__",
+    "target",
+    "build",
+    "dist",
+    "venv",
+    ".venv",
+    "site-packages",
+}
 
 
 def files(root: str):
@@ -31,7 +41,7 @@ def files(root: str):
                 continue
             try:
                 if os.stat(os.path.join(d, x), follow_symlinks=False).st_dev != dev:
-                    continue                           # another drive mounted here
+                    continue  # another drive mounted here
             except OSError:
                 continue
             keep.append(x)
@@ -50,6 +60,7 @@ def files(root: str):
 
 def biggest(root: str, n: int = 200) -> list[dict]:
     import heapq
+
     top = heapq.nlargest(n, ((st.st_size, p, st.st_mtime) for p, st in files(root)))
     return [{"path": p, "size": s, "mtime": int(m * 1000)} for s, p, m in top]
 
@@ -73,16 +84,16 @@ def duplicates(root: str, groups_max: int = 200) -> list[dict]:
     seen_inodes = set()
     for p, st in files(root):
         if st.st_size == 0 or (st.st_dev, st.st_ino) in seen_inodes:
-            continue                                   # empty, or a hard link to one seen
+            continue  # empty, or a hard link to one seen
         seen_inodes.add((st.st_dev, st.st_ino))
         by_size.setdefault(st.st_size, []).append((p, st.st_mtime))
     out = []
     for size, ps in by_size.items():
         if len(ps) < 2:
             continue
-        for stage in (65536, 0):                       # the first 64 KB, then all of it
+        for stage in (65536, 0):  # the first 64 KB, then all of it
             if stage and size <= stage and len(ps) > 1:
-                continue                               # small: the whole file is the first pass
+                continue  # small: the whole file is the first pass
             buckets: dict[str, list] = {}
             for p, m in ps:
                 k = _digest(p, stage)
@@ -101,9 +112,49 @@ def duplicates(root: str, groups_max: int = 200) -> list[dict]:
     return out[:groups_max]
 
 
+def caches(n: int = 30) -> list[dict]:
+    """KAAL's cache cleaner preview: the biggest entries under ~/.cache,
+    largest first. Nothing is deleted here - Disk Usage marks, gio trash
+    moves, so a clear is always put-back-able."""
+    import heapq
+
+    base = os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    )
+    if not os.path.isdir(base):
+        return []
+    dev = os.stat(base).st_dev
+    rows = []
+    for entry in os.scandir(base):
+        try:
+            if entry.is_dir(follow_symlinks=False):
+                total = 0
+                for here, dirs, names in os.walk(entry.path):
+                    dirs[:] = [
+                        d
+                        for d in dirs
+                        if os.stat(os.path.join(here, d), follow_symlinks=False).st_dev
+                        == dev
+                    ]
+                    for f in names:
+                        try:
+                            total += os.lstat(os.path.join(here, f)).st_size
+                        except OSError:
+                            pass
+                rows.append((total, entry.path))
+            elif entry.is_file(follow_symlinks=False):
+                rows.append((entry.stat(follow_symlinks=False).st_size, entry.path))
+        except OSError:
+            continue
+    return [{"path": p, "size": s} for s, p in heapq.nlargest(n, rows)]
+
+
 def main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[1] in ("big", "dupes") and os.path.isdir(argv[2]):
         print(json.dumps(biggest(argv[2]) if argv[1] == "big" else duplicates(argv[2])))
+        return 0
+    if len(argv) == 3 and argv[1] == "caches":
+        print(json.dumps(caches()))
         return 0
     print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
     return 2

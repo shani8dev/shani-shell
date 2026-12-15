@@ -140,7 +140,9 @@ ColumnLayout {
         }
     }
     Repeater {
-        model: Notifs.earlier.filter(e => filter === "" || (e.app + " " + e.summary + " " + (e.body || "")).toLowerCase().indexOf(filter.toLowerCase()) >= 0)
+        // capped like the launcher's history: 50 stored rows would bury the
+        // sidebar; the header above still counts them all, and search narrows
+        model: Notifs.earlier.filter(e => filter === "" || (e.app + " " + e.summary + " " + (e.body || "")).toLowerCase().indexOf(filter.toLowerCase()) >= 0).slice(0, 8)
         ListRow {
             required property var modelData
             Layout.fillWidth: true

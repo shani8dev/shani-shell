@@ -722,6 +722,17 @@ AppWindow {
                                 } else { win.confirmAction = "badblocks-" + modelData.path; confirmTimer.restart(); }
                             }
                         }
+                        Button {
+                            visible: (modelData.fstype || "") === "ntfs"
+                            text: win.confirmAction === "ntfsfix-" + modelData.path ? Tr.t("Tap again to repair") : Tr.t("Repair NTFS")
+                            flat: true
+                            enabled: win.canScan(modelData)
+                            onClicked: {
+                                if (win.confirmAction === "ntfsfix-" + modelData.path) {
+                                    win.confirmAction = ""; Disks.ntfsRepair(modelData.path); scanDialog.open();
+                                } else { win.confirmAction = "ntfsfix-" + modelData.path; confirmTimer.restart(); }
+                            }
+                        }
                         // filesystem checks need an unmounted volume
                         Text {
                             visible: win.selectedDisk === modelData && win.isMounted(modelData)
@@ -968,7 +979,7 @@ AppWindow {
                 spacing: Theme.px(6)
                 Text {
                     Layout.fillWidth: true
-                    text: Disks.scanResult ? (Disks.scanResult.command === "fsck" ? Tr.t("Filesystem check") : Tr.t("Bad-block scan")) : Tr.t("Running…")
+                    text: Disks.scanResult ? (Disks.scanResult.command === "fsck" ? Tr.t("Filesystem check") : Disks.scanResult.command === "ntfs-repair" ? Tr.t("NTFS repair") : Tr.t("Bad-block scan")) : Tr.t("Running…")
                     color: Theme.dim; font.family: Theme.font; font.pixelSize: Theme.type("body")
                 }
                 Flickable {

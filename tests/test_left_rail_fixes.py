@@ -16,19 +16,28 @@ def test_left_rail_uses_the_left_edge_only():
 
 
 def test_left_rail_reserves_its_strip_and_is_one_per_screen():
-    # a window is never tiled under it, and it does not hop between outputs
+    # a window is never tiled under it (unless the rail has dodged for a
+    # maximized window, releasing the strip), and it does not hop between outputs
     assert "exclusionMode: ExclusionMode.Normal" in RAIL
-    assert "exclusiveZone: implicitWidth" in RAIL
+    assert "exclusiveZone: dodged ? 0 : implicitWidth" in RAIL
+    assert "Hiding.maximized(modelData.name)" in RAIL
     assert "model: Quickshell.screens" in RAIL
     assert "mask: Region { item: card }" in RAIL
 
 
 def test_the_dock_and_the_rail_never_both_show_workspaces():
     dock = (ROOT / "shani/Modules/Dock/Dock.qml").read_text()
-    assert "readonly property bool spacesHere: !(Settings.data.leftRail && Settings.data.railContent !== \"apps\" && FormFactor.hasRail(output))" in dock
-    assert "model: win.spacesHere && !win.phone ? win.spaces.concat([null]) : []" in dock
+    assert (
+        'readonly property bool spacesHere: !(Settings.data.leftRail && Settings.data.railContent !== "apps" && FormFactor.hasRail(output))'
+        in dock
+    )
+    assert (
+        "model: win.spacesHere && !win.phone ? win.spaces.concat([null]) : []" in dock
+    )
     niri = (ROOT / "shani/Services/Niri.qml").read_text()
-    assert "function windowsOn(ws)" in niri and "function newWorkspaceOn(output)" in niri
+    assert (
+        "function windowsOn(ws)" in niri and "function newWorkspaceOn(output)" in niri
+    )
     assert "Niri.newWorkspaceOn(" in RAIL and "Niri.windowsOn(" in RAIL
 
 
@@ -68,6 +77,7 @@ def test_every_kind_of_screen_has_a_layout_made_for_it():
     """Screen and layout: each kind (FormFactor.js PROFILES) has exactly one
     layout made for it, which tryKind picks, and a line saying what it is."""
     import re
+
     # the layouts are Services/Layouts' (the switcher, the situations' memory and these share it)
     switcher = (ROOT / "shani/Services/Layouts.qml").read_text()
     ui = (ROOT / "shani/Modules/LayoutSwitcher/LayoutSwitcher.qml").read_text()
@@ -77,17 +87,40 @@ def test_every_kind_of_screen_has_a_layout_made_for_it():
     by_kind = {}
     for pid, kind, suits in made:
         by_kind.setdefault(kind, []).append(pid)
-        assert '"%s"' % kind in suits, pid            # made for it, so it suits it
-    assert by_kind == {"computer": ["default"], "laptop": ["laptop"], "tablet": ["tablet"], "phone": ["phone"],
-                       "tv": ["tv"], "projector": ["focus"], "handheld": ["handheld"], "board": ["classroom"]}
+        assert '"%s"' % kind in suits, pid  # made for it, so it suits it
+    assert by_kind == {
+        "computer": ["default"],
+        "laptop": ["laptop"],
+        "tablet": ["tablet"],
+        "phone": ["phone"],
+        "tv": ["tv"],
+        "projector": ["focus"],
+        "handheld": ["handheld"],
+        "board": ["classroom"],
+    }
     # no two layouts alike, and none named after another product
-    sets = re.findall(r"set: Object\.assign\(\{ (.*?) \}, cornersAll\(\"(\w+)\"\)\)", switcher)
+    sets = re.findall(
+        r"set: Object\.assign\(\{ (.*?) \}, cornersAll\(\"(\w+)\"\)\)", switcher
+    )
     assert len(sets) == len(set(sets)) == len(re.findall(r'\{ id: "(\w+)"', switcher))
-    names = " ".join(re.findall(r'name: Tr\.t\("([^"]+)"\)', switcher) + re.findall(r'desc: Tr\.t\("([^"]+)"\)', switcher))
-    for brand in ("Windows", "macOS", "Ubuntu", "Unity", "GNOME", "KDE", "ChromeOS", "Steam", "Cortana"):
+    names = " ".join(
+        re.findall(r'name: Tr\.t\("([^"]+)"\)', switcher)
+        + re.findall(r'desc: Tr\.t\("([^"]+)"\)', switcher)
+    )
+    for brand in (
+        "Windows",
+        "macOS",
+        "Ubuntu",
+        "Unity",
+        "GNOME",
+        "KDE",
+        "ChromeOS",
+        "Steam",
+        "Cortana",
+    ):
         assert brand not in names, brand
     assert sorted(by_kind) == sorted(kinds)
-    assert "x.made === now" in ui                       # tryKind takes the one made for it first
+    assert "x.made === now" in ui  # tryKind takes the one made for it first
     for k in kinds:
         assert re.search(r"\b%s: Tr\.t\(" % k, ui), k
     # the render matrix shows each kind in its own layout, and every layout on a computer

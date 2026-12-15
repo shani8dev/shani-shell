@@ -53,7 +53,7 @@ Variants {
         // it) | hide (until the pointer asks): Services/Hiding
         readonly property string mode: Settings.data.barVisibility
         exclusionMode: mode === "hide" ? ExclusionMode.Ignore : ExclusionMode.Normal
-        exclusiveZone: mode === "hide" ? 0 : Theme.barHeight + 16     // as before: 8 above, the bar, 8 below
+        exclusiveZone: mode === "hide" || covered ? 0 : Theme.barHeight + 16     // stepped aside: the window gets the edge back (Latte's dodge)
         readonly property bool covered: mode === "smart" && Hiding.covered(output, edge, Theme.barHeight + 16 + 2, modelData.height)
         // the Island rides on the bar: when it has something to ask or show, the bar comes back with it
         // the keyboard in the bar (IPC focusBar): this screen's bar, the one being worked on

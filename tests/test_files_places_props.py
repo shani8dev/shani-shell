@@ -137,9 +137,10 @@ def test_capacity_probe_is_argv_only_and_not_faked():
     assert "sh -c" not in q
     assert "function probeCapacity()" in q
     assert (
-        "function onPropsChanged() { if (propsBox.visible && !propsBox.p.loading) propsBox.probeCapacity(); }"
+        "function onPropsChanged() { if (propsBox.visible && !propsBox.p.loading) { propsBox.probeCapacity(); propsBox.probeHash(); } }"
         in q
     )
+    assert 'propsBox.row(Tr.t("SHA-256"), propsBox.sha256)' in q
     assert '"free", path' in q
     # stale answers from a previous dialog must not overwrite this folder's numbers
     assert "propsCapacity.forPath !== propsBox.p.path" in q

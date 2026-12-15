@@ -49,6 +49,7 @@ AppWindow {
     property string removing: ""
     property string removingLeftover: ""
     readonly property int updates: installedApps.filter(a => a.update).length + snaps.filter(a => a.update).length
+    property int unusedCount: 0              // Flatpak runtimes nothing uses (bridge: unused)
     property var skippedIds: []                  // apps held back with "Skip this version"
     property string installedQuery: ""           // filter the Installed list
     property bool updatesOnly: false             // show only apps with an update
@@ -109,6 +110,7 @@ AppWindow {
         Qt.callLater(win.takeTab);
         Qt.callLater(win.takeQuery);
         ask(["installed"], r => { win.installedApps = Array.isArray(r) ? r : []; Ui.softwareInstalled = win.installedApps.map(a => a.id); });
+        ask(["unused"], r => { win.unusedCount = (r && r.unused) || 0; });
         win.loadSnaps();
         ask(["skipped"], r => { win.skippedIds = Array.isArray(r) ? r : []; });
         ask(["catalogue"], r => { win.catalogue = r && !r.error ? r : ({}); });
@@ -276,6 +278,7 @@ AppWindow {
     function recordJob(code) {
         const verb = win.jobAction;
         const label = verb === "update-all" ? Tr.t("Update all")
+            : verb === "unused-remove" ? Tr.t("Unused runtimes removed")
             : verb === "refresh" ? Tr.t("Refresh catalogue")
             : verb === "install" || verb === "install-ref" ? Tr.t("Installed")
             : verb === "remove" ? Tr.t("Removed")
@@ -843,6 +846,18 @@ AppWindow {
                     if (win.installedApps.some(a => a.update)) win.runJob(["update-all"], "all");
                     if (win.snaps.some(a => a.update)) win.runJob(["snap-refresh"], "snaps");
                 }
+            }
+            ConfirmButton {
+                id: unusedConfirm
+                implicitWidth: Math.max(Theme.touchTarget, armedText.length * 8 + 28)
+                implicitHeight: Math.max(Theme.px(36), Theme.touchTarget)
+                visible: win.unusedCount > 0
+                text: Tr.t("Remove unused runtimes (%1)", win.unusedCount)
+                armedText: Tr.t("Click again to remove them")
+                kind: unusedConfirm.armed ? "danger" : "plain"
+                interval: 4000
+                enabled: !jobProc.running
+                onConfirmed: win.runJob(["unused-remove"], "unused")
             }
         }
         RowLayout {

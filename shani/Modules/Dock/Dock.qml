@@ -38,8 +38,8 @@ PanelWindow {
     color: "transparent"
     readonly property string mode: Settings.data.dockVisibility
     // always and smart keep their space (windows never tile under the dock); hide gives the windows the whole height
-    exclusionMode: phone || mode === "hide" ? ExclusionMode.Ignore : ExclusionMode.Normal
-    exclusiveZone: phone || mode === "hide" ? 0 : base + 32 + barLift
+    exclusionMode: phone || mode === "hide" || !shown ? ExclusionMode.Ignore : ExclusionMode.Normal
+    exclusiveZone: phone || mode === "hide" || !shown ? 0 : base + 32 + barLift
     WlrLayershell.namespace: "shani-dock"
     WlrLayershell.layer: WlrLayer.Top
     // the keyboard reaches the dock on request (Ui.dockFocus: IPC focusDock, a controller):
@@ -75,7 +75,7 @@ PanelWindow {
     // window's bottom edge or a scrollbar
     property bool revealed: false
     Connections { target: hover; function onHoveredChanged() { if (!hover.hovered) win.revealed = false; } }
-    Timer { interval: 250; running: edgeHover.hovered && !win.revealed; onTriggered: win.revealed = true }
+    Timer { interval: 150; running: edgeHover.hovered && !win.revealed; onTriggered: win.revealed = true }
     property int menuFor: -1            // the cell whose right-click menu is open
     property string menuAppId: ""       // the app the open menu belongs to (survives reorder)
     property Item menuAnchor: null      // tile focus to restore when the menu closes
@@ -145,15 +145,16 @@ PanelWindow {
             setMenu(-1);
     }
 
-    // parabolic zoom: base (48 px by default, Settings.dockIconSize) up to about 1.6× right under the
-    // pointer, falling off over about two icons either side
+    // parabolic zoom: a subtle lift, not a magnifier, sized by Settings.dockZoom
+    // (0 = flat; 0.12 by default like Latte's restrained setting) over base
+    // (48 px by default, Settings.dockIconSize), falling off over about one icon
     readonly property real base: Settings.data.dockIconSize
-    readonly property real peak: Math.round(base * 1.64)
+    readonly property real peak: Math.round(base * (1 + (Settings.data.dockZoom || 0)))
     property real pointerX: -1000
     function sizeAt(centerX) {
         if (!hover.hovered)
             return base;
-        const d = (centerX - pointerX) / (base * 1.6);
+        const d = (centerX - pointerX) / (base * 0.9);
         return base + (peak - base) * Math.exp(-d * d);
     }
 
@@ -421,7 +422,7 @@ PanelWindow {
                 readonly property real size: win.sizeAt(restCenter)
                 width: size
                 height: size
-                Behavior on width { NumberAnimation { duration: Theme.mot(70) } }
+                Behavior on width { NumberAnimation { duration: Theme.mot(120); easing.type: Easing.OutCubic } }
 
                 AppIcon {
                     id: icon
@@ -431,13 +432,13 @@ PanelWindow {
                     icon: cell.modelData.entry ? cell.modelData.entry.icon : cell.modelData.id
                     name: cell.modelData.entry ? cell.modelData.entry.name : cell.modelData.id
 
-                    // launch bounce
+                    // launch lift: a small hop, not a bounce
                     transform: Translate { id: lift; y: 0 }
                     SequentialAnimation {
                         id: bounce
                         loops: 2
-                        NumberAnimation { target: lift; property: "y"; to: -18; duration: Theme.mot(220); easing.type: Easing.OutQuad }
-                        NumberAnimation { target: lift; property: "y"; to: 0; duration: Theme.mot(260); easing.type: Easing.OutBounce }
+                        NumberAnimation { target: lift; property: "y"; to: -10; duration: Theme.mot(180); easing.type: Easing.OutQuad }
+                        NumberAnimation { target: lift; property: "y"; to: 0; duration: Theme.mot(200); easing.type: Easing.OutCubic }
                     }
                 }
                 // a download's or a copy's progress, as the app reports it
@@ -603,14 +604,20 @@ PanelWindow {
                     // evaluated, and then modelData is null
                     // `win` here is HoverPeek's own (the window to show): the dock's menu state comes through the cell
                     visible: cell.modelData && cell.modelData.windows.length > 0 && !cell.menuOpen
-                    win: {
+                    function previewWindow() {
                         if (!cell.modelData) return null;
                         const ws = cell.modelData.windows.filter(x => !Niri.isMinimised(x));
                         const focus = ws.find(x => x.id === Niri.focusedWindowId);
                         return focus || (Niri.windows[ws[0] && ws[0].id] || ws[0] || null);
                     }
-                    output: Niri.focusedOutput
-                    delay: 500
+                    function previewOutput() {
+                        const w = previewWindow();
+                        const ws = w ? Niri.workspaces.find(x => x.id === w.workspace_id) : null;
+                        return ws ? ws.output : Niri.focusedOutput;
+                    }
+                    win: previewWindow()
+                    output: previewOutput()
+                    delay: 250
                 }
                 // keyboard and controller: Enter opens or focuses it, Menu (X) its menu
                 KeyFocus {

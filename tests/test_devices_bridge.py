@@ -708,6 +708,19 @@ def test_every_command_answers_with_no_backends(bridge):
         json.dumps(answer)  # a bridge answer is always JSON, never a traceback
 
 
+def test_write_state_unchanged_writes_nothing(bridge):
+    # KAAL's write-if-changed: the same row again leaves the file alone
+    mod, _, tmp_path = bridge
+    mod._write_state("stream", {"n": 1})
+    f = mod._state_path("stream")
+    before = f.stat()
+    mod._write_state("stream", {"n": 1})
+    after = f.stat()
+    assert (before.st_mtime_ns, before.st_ino) == (after.st_mtime_ns, after.st_ino)
+    mod._write_state("stream", {"n": 2})
+    assert mod._read_state("stream") == {"n": 2}
+
+
 def test_the_main_entry_point_rejects_an_unknown_command(bridge, monkeypatch, capsys):
     mod, _, _ = bridge
     monkeypatch.setattr(mod.sys, "argv", ["devices.py", "nonsense"])

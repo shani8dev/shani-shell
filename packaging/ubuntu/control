@@ -1,0 +1,26 @@
+Package: shani-shell
+Version: 0.1.0-66
+Section: x11
+Priority: optional
+Architecture: all
+Depends: quickshell | vgshell-quickshell, python3, python3-gi, python3-dbus,
+ python3-pymupdf, libglib2.0-bin, libnotify-bin, libsecret-tools,
+ adwaita-icon-theme, fonts-inter, fonts-jetbrains-mono, fonts-noto-core,
+ fonts-dejavu-core,
+ fontconfig, wtype, libxkbcommon0, xkb-data, pipewire-audio,
+ qml6-module-qtquick, qml6-module-qtquick-controls,
+ qml6-module-qtquick-layouts, qml6-module-qtquick-effects,
+ qml6-module-qtquick-dialogs, qml6-module-qt-labs-folderlistmodel,
+ qml6-module-qtmultimedia, qt6-image-formats-plugins, libarchive-tools,
+ cryptsetup, poppler-utils,
+ e2fsprogs, openssh-client
+Recommends: niri, network-manager, bluez, upower, brightnessctl, grim, slurp,
+ wl-clipboard, cliphist
+Suggests: shani-chronoa, chrono-services, jyotish-engine, shani-deploy,
+ shani-backup, tesseract-ocr, tesseract-ocr-eng, zbar-tools, fcitx5, orca
+Maintainer: Shrinivas Vishnu Kumbhar <shrinivas.v.kumbhar@gmail.com>
+Homepage: https://github.com/shani8dev/shani-shell
+Description: Shani desktop shell: bar, Island, sidebar, dock, launcher, lock
+ Quickshell QML configs and Python bridges for the ShaniOS niri desktop.
+ The same configs also provide the greetd greeter and first-boot setup.
+ Install Quickshell and niri separately: neither is packaged in Ubuntu yet.

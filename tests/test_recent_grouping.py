@@ -51,7 +51,10 @@ def test_launcher_still_reads_the_shared_xbel_store():
     # GTK appends: file order is oldest first, so the reader must sort (the
     # overview's own copy did not and listed the ten oldest files)
     assert "out.sort((a, b) => a.when < b.when" in q
-    for surface in ("shani/Modules/Launcher/Launcher.qml", "shani/Modules/Overview/OverviewSearch.qml"):
+    for surface in (
+        "shani/Modules/Launcher/Launcher.qml",
+        "shani/Modules/Overview/OverviewSearch.qml",
+    ):
         src = read(surface)
         assert "RecentFiles.files" in src, surface
         assert "recently-used.xbel" not in src, surface
@@ -68,7 +71,7 @@ def test_xbel_parse_keeps_when_and_the_recorded_app():
     assert r'\bvisited="([^"]+)"' in q
     # the app comes only from bookmark:application metadata - never a guess
     assert 'if (cur && cur.app === "") cur.app = m[1];' in q
-    assert "raw.slice(" not in q          # no copy of the rest of the file per bookmark
+    assert "raw.slice(" not in q  # no copy of the rest of the file per bookmark
     assert "decodeURIComponent(href[1])" in q
 
 
@@ -83,7 +86,7 @@ def test_the_view_groups_by_day_without_inventing_attribution():
     # undated entries land in one flat fallback group, not a fabricated day
     assert 'other = { key: "", label: Tr.t("Recent files"), items: [] }' in q
     assert "groups.concat(other ? [other] : [])" in q
-    assert "win.groupRecent(win.recent.slice(0, 18), 6)" in q
+    assert "win.groupRecent(win.recent.slice(0, 8), 3)" in q
     assert 'g.key ? Tr.t("Recent files") + " · " + g.label : g.label' in q
     # the flat keyboard list is still built from the sections
     assert "sections.reduce((acc, s) => acc.concat(s.items), [])" in q

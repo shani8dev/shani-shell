@@ -546,10 +546,11 @@ def cmd_watch_connect(state: str) -> dict:
         data["connected"] = on
         try:
             target = Path(path).expanduser()
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(
-                json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-            )
+            text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+            # unchanged state writes nothing (KAAL's write-if-changed)
+            if not (target.is_file() and target.read_text(encoding="utf-8") == text):
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(text, encoding="utf-8")
         except OSError as exc:
             return {**_ok(str(exc)[:160]), "connected": current}
 

@@ -587,3 +587,15 @@ def test_every_command_answers_without_backends(tmp_path, monkeypatch, capsys, a
     assert isinstance(got, dict) and "ok" in got and "error" in got
     assert isinstance(got["ok"], bool) and isinstance(got["error"], str)
     assert "Traceback" not in got["error"]
+
+
+def test_write_if_changed_skips_unchanged(tmp_path):
+    # KAAL's zero-write save: identical contents leave the file untouched
+    f = tmp_path / "state.json"
+    at._write_if_changed(f, '{"serial": "x"}')
+    before = f.stat()
+    at._write_if_changed(f, '{"serial": "x"}')
+    after = f.stat()
+    assert (before.st_mtime_ns, before.st_ino) == (after.st_mtime_ns, after.st_ino)
+    at._write_if_changed(f, '{"serial": "y"}')
+    assert f.read_text(encoding="utf-8") == '{"serial": "y"}'

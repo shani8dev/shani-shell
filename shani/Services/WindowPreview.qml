@@ -31,7 +31,10 @@ Singleton {
         // clip to the output so grim never grabs outside the screen
         const x1 = Math.max(x, ox), y1 = Math.max(y, oy);
         const x2 = Math.min(x + w, ox + ow), y2 = Math.min(y + h, oy + oh);
-        x = x1; y = y1; w = x2 - x1; h = y2 - y1;
+        // Displays and niri's workspace-view geometry are logical pixels;
+        // grim's -g rectangle is physical. Scale the clipped rect once.
+        const s = o.scale || 1;
+        x = x1 * s; y = y1 * s; w = (x2 - x1) * s; h = (y2 - y1) * s;
         if (w <= 4 || h <= 4) { clear(); return; }
         const file = dir + "/win-" + String(win.id) + ".png";
         if (path === file && clearTimer.running) { clearTimer.restart(); return; }

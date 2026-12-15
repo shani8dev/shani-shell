@@ -28,6 +28,7 @@ removed, everything finished stays). A bad file does not stop the rest: it is
 listed in "failed", and the job goes on. Each job is written down in
 $XDG_STATE_HOME/shani-shell/copy-history.jsonl (Files > Copy history).
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -95,6 +96,50 @@ def _note_history(entry):
         pass
 
 
+FICLONE = 0x40049409
+
+
+def try_reflink(src, part):
+    """Same-filesystem copy-on-write clone (KAAL-style): shares extents, writes
+    no bytes. False where the filesystem cannot (ext4, overlay, cross-device):
+    the caller then copies as usual."""
+    import fcntl
+
+    try:
+        with open(src, "rb") as a, open(part, "xb") as b:
+            fcntl.ioctl(b.fileno(), FICLONE, a.fileno())
+        return True
+    except (OSError, AttributeError):
+        if os.path.lexists(part):
+            os.remove(part)
+        return False
+
+
+def identical(a, b):
+    """KAAL's sync fingerprint: same size and mtime, same head+tail bytes.
+    Cheap proof the destination already holds these bytes - no re-write."""
+    try:
+        sa, sb = os.stat(a), os.stat(b)
+    except OSError:
+        return False
+    if sa.st_size != sb.st_size or int(sa.st_mtime) != int(sb.st_mtime):
+        return False
+
+    def head_tail(p):
+        h = hashlib.blake2b(digest_size=16)
+        with open(p, "rb") as f:
+            h.update(f.read(65536))
+            if sa.st_size > 65536:
+                f.seek(sa.st_size - 65536)
+                h.update(f.read(65536))
+        return h.hexdigest()
+
+    try:
+        return head_tail(a) == head_tail(b)
+    except OSError:
+        return False
+
+
 class Job:
     def __init__(self, out=sys.stdout, chunk=1 << 20, opts=None):
         self.out, self.chunk, self.opts = out, chunk, opts or {}
@@ -103,11 +148,13 @@ class Job:
         self.total = 0
         self.bytes = 0
         self.said = 0.0
-        self.window = []                       # (time, bytes) for the rate
+        self.window = []  # (time, bytes) for the rate
         self.delay = 0.0
         if os.environ.get("SHANI_FILES_JOB_DELAY_FILE"):
             try:
-                self.delay = float(open(os.environ["SHANI_FILES_JOB_DELAY_FILE"]).read().strip() or 0)
+                self.delay = float(
+                    open(os.environ["SHANI_FILES_JOB_DELAY_FILE"]).read().strip() or 0
+                )
             except (OSError, ValueError):
                 self.delay = 0.0
         self.pairs, self.failed = [], []
@@ -133,7 +180,9 @@ class Job:
         while self.window and now - self.window[0][0] > 3:
             self.window.pop(0)
         if self.paused:
-            self.say({"paused": True, "done": self.bytes, "total": self.total, "file": name})
+            self.say(
+                {"paused": True, "done": self.bytes, "total": self.total, "file": name}
+            )
             while self.paused and not self.cancel:
                 time.sleep(0.2)
             self.window = [(time.monotonic(), self.bytes)]
@@ -142,7 +191,9 @@ class Job:
             self.said = now
             t0, b0 = self.window[0]
             rate = int((self.bytes - b0) / (now - t0)) if now - t0 > 0.2 else 0
-            self.say({"done": self.bytes, "total": self.total, "file": name, "rate": rate})
+            self.say(
+                {"done": self.bytes, "total": self.total, "file": name, "rate": rate}
+            )
         if self.cancel:
             raise Cancelled()
 
@@ -154,21 +205,37 @@ class Job:
         if os.path.islink(src):
             os.symlink(os.readlink(src), dst)
             return
-        part = os.path.join(os.path.dirname(dst), ".%s.shani-part" % os.path.basename(dst))
+        part = os.path.join(
+            os.path.dirname(dst), ".%s.shani-part" % os.path.basename(dst)
+        )
         h = hashlib.blake2b(digest_size=32) if self.opts.get("verify") else None
         try:
-            with open(src, "rb") as a, open(part, "xb") as b:
-                while True:
-                    buf = a.read(self.chunk)
-                    if not buf:
-                        break
-                    b.write(buf)
+            # same-filesystem clone first (no bytes written); verify still
+            # streams, since its hash is taken as the bytes are written
+            if not h and try_reflink(src, part):
+                self.tick(os.path.basename(src), os.lstat(src).st_size)
+            else:
+                with open(src, "rb") as a, open(part, "xb") as b:
+                    total = 0
+                    while True:
+                        buf = a.read(self.chunk)
+                        if not buf:
+                            break
+                        total += len(buf)
+                        if h:
+                            h.update(buf)
+                        # KAAL-style sparse skip: an all-zero chunk becomes a
+                        # hole, not written zeros (still hashed when verifying)
+                        if buf.count(0) == len(buf):
+                            b.seek(len(buf), 1)
+                        else:
+                            b.write(buf)
+                        self.tick(os.path.basename(src), len(buf))
+                    if total:
+                        b.truncate(total)  # trailing zeros skipped by seek
                     if h:
-                        h.update(buf)
-                    self.tick(os.path.basename(src), len(buf))
-                if h:
-                    b.flush()
-                    os.fsync(b.fileno())
+                        b.flush()
+                        os.fsync(b.fileno())
             shutil.copystat(src, part, follow_symlinks=False)
             if h:
                 self.say({"phase": "verifying", "file": os.path.basename(src)})
@@ -176,12 +243,12 @@ class Job:
                     raise OSError("the copy does not match the original (verify)")
                 self.verified += 1
             if os.path.lexists(dst):
-                self._to_trash(dst)              # replace: the old one can be put back
+                self._to_trash(dst)  # replace: the old one can be put back
                 self.replaced += 1
             os.rename(part, dst)
         except BaseException:
             if os.path.lexists(part):
-                os.remove(part)                  # the half-written one only
+                os.remove(part)  # the half-written one only
             raise
 
     def _digest(self, p):
@@ -195,22 +262,33 @@ class Job:
     def _to_trash(p):
         r = subprocess.run(["gio", "trash", "--", p], capture_output=True, text=True)
         if r.returncode != 0:
-            raise OSError((r.stderr.strip().splitlines() or ["the one there could not be moved to the trash"])[-1])
+            raise OSError(
+                (
+                    r.stderr.strip().splitlines()
+                    or ["the one there could not be moved to the trash"]
+                )[-1]
+            )
 
     # ---- the rule for a name already there ----------------------------------------
     def decide(self, src, dst):
-        """"copy" (nothing there, or it is to be replaced), "skip", or "merge"."""
+        """ "copy" (nothing there, or it is to be replaced), "skip", or "merge"."""
         if not os.path.lexists(dst):
             return "copy"
         rule = self.opts.get("conflict", "rename")
-        if os.path.isdir(dst) and not os.path.islink(dst) and os.path.isdir(src) and not os.path.islink(src):
+        if (
+            os.path.isdir(dst)
+            and not os.path.islink(dst)
+            and os.path.isdir(src)
+            and not os.path.islink(src)
+        ):
             return "merge"
         if os.path.isdir(dst) != os.path.isdir(src):
-            return "skip"                        # a folder never replaces a file, nor the other way
+            return "skip"  # a folder never replaces a file, nor the other way
         if rule == "skip":
             return "skip"
         if rule == "replace":
-            return "copy"
+            # already these bytes here: skip the write (and the trash trip)
+            return "skip" if identical(src, dst) else "copy"
         try:
             s, d = os.lstat(src), os.lstat(dst)
         except OSError:
@@ -218,7 +296,11 @@ class Job:
         if rule == "older":
             return "copy" if int(s.st_mtime) > int(d.st_mtime) else "skip"
         if rule == "differs":
-            return "copy" if (s.st_size != d.st_size or int(s.st_mtime) != int(d.st_mtime)) else "skip"
+            return (
+                "copy"
+                if (s.st_size != d.st_size or int(s.st_mtime) != int(d.st_mtime))
+                else "skip"
+            )
         return "skip"
 
     # ---- a tree: each file on its own, a bad one listed and passed over ------------
@@ -238,7 +320,9 @@ class Job:
             except Cancelled:
                 raise
             except OSError as e:
-                self.failed.append({"path": src, "target": dst, "error": e.strerror or str(e)})
+                self.failed.append(
+                    {"path": src, "target": dst, "error": e.strerror or str(e)}
+                )
                 return
             if not existed:
                 self.made.append(dst)
@@ -249,7 +333,9 @@ class Job:
                 os.mkdir(dst)
                 self.made.append(dst)
             except OSError as e:
-                self.failed.append({"path": src, "target": dst, "error": e.strerror or str(e)})
+                self.failed.append(
+                    {"path": src, "target": dst, "error": e.strerror or str(e)}
+                )
                 return
         for e in sorted(os.scandir(src), key=lambda e: e.name):
             self.copy_tree(e.path, os.path.join(dst, e.name))
@@ -281,7 +367,11 @@ class Job:
                     os.remove(p)
                 except OSError:
                     pass
-        for p in sorted((p for p in self.copied if os.path.isdir(p) and not os.path.islink(p)), key=len, reverse=True):
+        for p in sorted(
+            (p for p in self.copied if os.path.isdir(p) and not os.path.islink(p)),
+            key=len,
+            reverse=True,
+        ):
             try:
                 os.rmdir(p)
             except OSError:
@@ -322,24 +412,45 @@ class Job:
         def moving(p, d):
             return mode == "move" or (mode == "auto" and same_drive(p, d))
 
-        self.total = sum(self._size(p) for p, t in work
-                         if not (moving(p, t and os.path.dirname(t) or dest) and same_drive(p, t and os.path.dirname(t) or dest)))
+        self.total = sum(
+            self._size(p)
+            for p, t in work
+            if not (
+                moving(p, t and os.path.dirname(t) or dest)
+                and same_drive(p, t and os.path.dirname(t) or dest)
+            )
+        )
         self.say({"total": self.total, "items": len(work)})
         cancelled = False
         for p, target in work:
             d = os.path.dirname(target) if target else dest
             if d == p or d.startswith(p + os.sep):
-                self.failed.append({"path": p, "target": d, "error": "a folder cannot go inside itself"})
+                self.failed.append(
+                    {
+                        "path": p,
+                        "target": d,
+                        "error": "a folder cannot go inside itself",
+                    }
+                )
                 continue
             if not target and mode in ("move", "auto") and os.path.dirname(p) == dest:
-                continue                                  # already here
+                continue  # already here
             if not target:
                 name = os.path.join(dest, os.path.basename(p))
-                target = free_name(dest, os.path.basename(p)) if self.opts.get("conflict", "rename") == "rename" else name
+                target = (
+                    free_name(dest, os.path.basename(p))
+                    if self.opts.get("conflict", "rename") == "rename"
+                    else name
+                )
             how = "moved" if moving(p, d) else "copied"
             try:
-                if moving(p, d) and same_drive(p, d) and self.decide(p, target) == "copy" and not os.path.lexists(target):
-                    os.rename(p, target)                  # same drive, nothing in the way: instant
+                if (
+                    moving(p, d)
+                    and same_drive(p, d)
+                    and self.decide(p, target) == "copy"
+                    and not os.path.lexists(target)
+                ):
+                    os.rename(p, target)  # same drive, nothing in the way: instant
                     self.pairs.append([p, target, how])
                     continue
                 before = len(self.failed)
@@ -352,20 +463,47 @@ class Job:
                 elif os.path.lexists(target):
                     self.pairs.append([p, target, how + "-partly"])
             except Cancelled:
-                self.take_back()                          # the source is untouched: a move removes only at the end
+                self.take_back()  # the source is untouched: a move removes only at the end
                 cancelled = True
                 break
-        result = {"mode": mode, "pairs": self.pairs, "failed": self.failed, "skipped": self.skipped,
-                  "replaced": self.replaced, "verified": self.verified}
+        result = {
+            "mode": mode,
+            "pairs": self.pairs,
+            "failed": self.failed,
+            "skipped": self.skipped,
+            "replaced": self.replaced,
+            "verified": self.verified,
+        }
         if cancelled:
             result["cancelled"] = True
         if self.failed:
-            result["error"] = self.failed[0]["error"] if len(self.failed) == 1 else \
-                "%d could not be %s: %s" % (len(self.failed), "moved" if mode == "move" else "copied", self.failed[0]["error"])
-        _note_history({"time": int(started), "seconds": round(time.time() - started, 1), "mode": mode, "dest": dest,
-                       "items": len(work), "bytes": self.bytes, "done": len(self.pairs), "failed": len(self.failed),
-                       "skipped": self.skipped, "replaced": self.replaced, "verified": self.verified,
-                       "cancelled": cancelled, "names": [os.path.basename(p) for p, _ in work][:5]})
+            result["error"] = (
+                self.failed[0]["error"]
+                if len(self.failed) == 1
+                else "%d could not be %s: %s"
+                % (
+                    len(self.failed),
+                    "moved" if mode == "move" else "copied",
+                    self.failed[0]["error"],
+                )
+            )
+        _note_history(
+            {
+                "time": int(started),
+                "seconds": round(time.time() - started, 1),
+                "mode": mode,
+                "dest": dest,
+                "items": len(work),
+                "bytes": self.bytes,
+                "done": len(self.pairs),
+                "failed": len(self.failed),
+                "skipped": self.skipped,
+                "replaced": self.replaced,
+                "verified": self.verified,
+                "cancelled": cancelled,
+                "names": [os.path.basename(p) for p, _ in work][:5],
+            }
+        )
         self.say(result)
         return 0
 
@@ -377,7 +515,11 @@ class Job:
             if os.path.isdir(p):
                 for r, dirs, names in os.walk(p):
                     dirs.sort()
-                    files += [os.path.join(r, n) for n in sorted(names) if os.path.isfile(os.path.join(r, n))]
+                    files += [
+                        os.path.join(r, n)
+                        for n in sorted(names)
+                        if os.path.isfile(os.path.join(r, n))
+                    ]
             elif os.path.isfile(p):
                 files.append(p)
         out = os.path.abspath(out)
@@ -400,22 +542,41 @@ class Job:
         target = free_name(base, os.path.basename(out))
         with open(target, "x", encoding="utf-8") as fh:
             fh.writelines(lines)
-        self.say({"mode": "hash", "pairs": [[target, target, "made"]], "count": len(lines), "saved": target})
+        self.say(
+            {
+                "mode": "hash",
+                "pairs": [[target, target, "made"]],
+                "count": len(lines),
+                "saved": target,
+            }
+        )
         return 0
 
     def check_sums(self, sums):
-        alg = {"md5": "md5", "sha1": "sha1", "sha256": "sha256", "sha512": "sha512"}.get(sums.rsplit(".", 1)[-1].lower(), "")
+        alg = {
+            "md5": "md5",
+            "sha1": "sha1",
+            "sha256": "sha256",
+            "sha512": "sha512",
+        }.get(sums.rsplit(".", 1)[-1].lower(), "")
         base = os.path.dirname(os.path.abspath(sums))
         entries = []
         with open(sums, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 line = line.rstrip("\n")
-                if not line or line.startswith("#") or "  " not in line and " *" not in line:
+                if (
+                    not line
+                    or line.startswith("#")
+                    or "  " not in line
+                    and " *" not in line
+                ):
                     continue
                 digest, _, name = line.partition(" ")
                 name = name.lstrip(" *")
                 if not alg:
-                    alg = {32: "md5", 40: "sha1", 64: "sha256", 128: "sha512"}.get(len(digest), "sha256")
+                    alg = {32: "md5", 40: "sha1", 64: "sha256", 128: "sha512"}.get(
+                        len(digest), "sha256"
+                    )
                 entries.append((digest.lower(), os.path.join(base, name)))
         self.total = sum(os.path.getsize(p) for _, p in entries if os.path.isfile(p))
         self.say({"total": self.total, "items": len(entries)})
@@ -458,10 +619,33 @@ def main(dest, mode, args, out=sys.stdout):
     j = Job(out=out, opts=opts)
     if mode in ("hash", "check"):
         started = time.time()
-        rc = j.make_sums(opts.get("out") or os.path.join(os.path.dirname(os.path.abspath(rest[0])), "checksums.sha256"), rest) \
-            if mode == "hash" else j.check_sums(rest[0])
-        _note_history({"time": int(started), "seconds": round(time.time() - started, 1), "mode": mode, "dest": "-",
-                       "items": len(rest), "bytes": j.bytes, "done": len(rest), "failed": 0, "skipped": 0, "replaced": 0,
-                       "verified": 0, "cancelled": j.cancel, "names": [os.path.basename(p.rstrip("/")) for p in rest][:5]})
+        rc = (
+            j.make_sums(
+                opts.get("out")
+                or os.path.join(
+                    os.path.dirname(os.path.abspath(rest[0])), "checksums.sha256"
+                ),
+                rest,
+            )
+            if mode == "hash"
+            else j.check_sums(rest[0])
+        )
+        _note_history(
+            {
+                "time": int(started),
+                "seconds": round(time.time() - started, 1),
+                "mode": mode,
+                "dest": "-",
+                "items": len(rest),
+                "bytes": j.bytes,
+                "done": len(rest),
+                "failed": 0,
+                "skipped": 0,
+                "replaced": 0,
+                "verified": 0,
+                "cancelled": j.cancel,
+                "names": [os.path.basename(p.rstrip("/")) for p in rest][:5],
+            }
+        )
         return rc
     return j.run(dest, mode, rest)

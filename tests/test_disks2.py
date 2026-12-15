@@ -89,8 +89,8 @@ def test_fsck_and_badblocks_are_read_only_with_visible_output(monkeypatch, capsy
 
     assert disks.fsck_check("/dev/sdb1") == 0
     assert disks.badblocks_scan("/dev/sdb1") == 0
-    assert calls[0] == ["fsck", "-n", "/dev/sdb1"]
-    assert calls[1] == ["badblocks", "-n", "-s", "/dev/sdb1"]
+    assert ["fsck", "-n", "/dev/sdb1"] in calls
+    assert ["badblocks", "-n", "-s", "/dev/sdb1"] in calls
     for cmd in calls:
         assert not any(flag in cmd for flag in ("-y", "-r", "-w", "--repair"))
 
@@ -113,6 +113,71 @@ def test_fsck_and_badblocks_are_read_only_with_visible_output(monkeypatch, capsy
     assert 'Tr.t("Check filesystem")' in w and 'Tr.t("Bad blocks")' in w
     assert 'win.confirmAction === "fsck-" + modelData.path' in w
     assert "Disks.scanResult.output" in w
+
+
+def test_fsck_routes_ntfs_to_ntfsfix(monkeypatch, capsys):
+    disks = load_disks()
+    calls = []
+    monkeypatch.setattr(disks, "_block_running_root", lambda dev: False)
+
+    def run_like(cmd, **kw):
+        calls.append(list(cmd))
+        out = "ntfs\n" if cmd[0] == "blkid" else "Volume is scheduled for check"
+        return subprocess.CompletedProcess(cmd, 0, out, "")
+
+    monkeypatch.setattr(disks, "run", run_like)
+    assert disks.fsck_check("/dev/sdb1") == 0
+    assert ["ntfsfix", "-n", "/dev/sdb1"] in calls
+    assert not any(c[0] == "fsck" for c in calls)
+    rec = [
+        json.loads(l) for l in capsys.readouterr().out.splitlines() if l.startswith("{")
+    ]
+    assert "scheduled for check" in rec[0]["output"]
+
+
+def test_ntfs_repair_guards_and_runs(monkeypatch, capsys):
+    disks = load_disks()
+    calls = []
+    monkeypatch.setattr(disks, "_block_running_root", lambda dev: False)
+    mounted = {"on": False}
+
+    def run_like(cmd, **kw):
+        calls.append(list(cmd))
+        if cmd[0] == "lsblk":
+            return subprocess.CompletedProcess(cmd, 0, "ntfs\n", "")
+        if cmd[0] == "findmnt":
+            return subprocess.CompletedProcess(
+                cmd, 0, "/mnt/x\n" if mounted["on"] else "", ""
+            )
+        return subprocess.CompletedProcess(cmd, 0, "NTFS volume is already clean", "")
+
+    monkeypatch.setattr(disks, "run", run_like)
+    monkeypatch.setattr(disks.shutil, "which", lambda name: "/usr/bin/" + name)
+    assert disks.ntfs_repair("/dev/sdb1") == 0
+    assert ["ntfsfix", "/dev/sdb1"] in calls  # the write tool, no -n
+    assert not any("-n" in c for c in calls if c[0] == "ntfsfix")
+
+    calls.clear()
+    mounted["on"] = True
+    capsys.readouterr()
+    assert disks.ntfs_repair("/dev/sdb1") == 1  # mounted: refused
+    assert not any(c[0] == "ntfsfix" for c in calls)
+    assert (
+        "Unmount"
+        in [
+            json.loads(l)
+            for l in capsys.readouterr().out.splitlines()
+            if l.startswith("{")
+        ][0]["error"]
+    )
+
+    s, w = SERVICE.read_text(), WINDOW.read_text()
+    assert "function ntfsRepair(device)" in s and '"ntfs-repair", device' in s
+    assert (
+        '"ntfs-repair"' in s
+        and 'Tr.t("Repair NTFS")' in w
+        and 'modelData.fstype || "") === "ntfs"' in w
+    )
 
 
 def test_list_and_ui_expose_transport_and_rotational(monkeypatch, capsys):

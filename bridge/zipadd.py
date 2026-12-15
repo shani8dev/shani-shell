@@ -22,6 +22,48 @@ import json
 import os
 import sys
 import zipfile
+import zlib
+
+# already-compressed payloads: deflating them again only burns time and bytes
+STORED_EXTS = {
+    ".7z",
+    ".bz2",
+    ".gz",
+    ".jpeg",
+    ".jpg",
+    ".mp3",
+    ".mp4",
+    ".mov",
+    ".png",
+    ".rar",
+    ".webm",
+    ".webp",
+    ".xz",
+    ".zip",
+    ".zst",
+}
+
+
+def compress_type(name, sample):
+    """ZIP_STORED for incompressible data (KAAL's entropy skip), else DEFLATED.
+    Judged on at most the first 64 KB: media and archives store as-is."""
+    if os.path.splitext(name)[1].lower() in STORED_EXTS:
+        return zipfile.ZIP_STORED
+    if not sample:
+        return zipfile.ZIP_DEFLATED
+    compressed = len(zlib.compress(sample, 6))
+    return (
+        zipfile.ZIP_STORED if compressed >= len(sample) * 0.97 else zipfile.ZIP_DEFLATED
+    )
+
+
+def file_sample(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read(65536)
+    except OSError:
+        return b""
+
 
 READABLE = "zip:encryption=zipcrypt", "zip:encryption=aes128", "zip:encryption=aes256"
 
@@ -69,9 +111,10 @@ def cmd_add(path, files):
         for i in infos:
             if i.filename in replaced:
                 continue
-            out.writestr(i, b"" if i.is_dir() else held[i.filename])
+            data = b"" if i.is_dir() else held[i.filename]
+            out.writestr(i, data, compress_type=compress_type(i.filename, data[:65536]))
         for name, src in incoming:
-            out.write(src, name)
+            out.write(src, name, compress_type=compress_type(name, file_sample(src)))
     os.replace(tmp, path)
     return {"ok": True, "added": [name for name, _ in incoming]}
 

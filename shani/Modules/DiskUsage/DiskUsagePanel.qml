@@ -56,7 +56,7 @@ AppWindow {
                     font.weight: Font.DemiBold
                 }
                 Repeater {
-                    model: [["map", Tr.t("Map")], ["big", Tr.t("Biggest files")], ["dupes", Tr.t("Duplicates")]]
+                    model: [["map", Tr.t("Map")], ["big", Tr.t("Biggest files")], ["dupes", Tr.t("Duplicates")], ["caches", Tr.t("Caches")]]
                     Choice { required property var modelData; text: modelData[1]; selected: DiskUsage.view === modelData[0]; onClicked: DiskUsage.setView(modelData[0]) }
                 }
                 IconButton { icon: "go-previous"; size: Theme.px(28); tip: Tr.t("Back (Esc)"); enabled: DiskUsage.history.length > 0; onClicked: DiskUsage.back() }
@@ -85,7 +85,7 @@ AppWindow {
                     Layout.fillWidth: true
                     spacing: Theme.px(6)
                     Repeater {
-                        model: [["map", Tr.t("Map")], ["big", Tr.t("Biggest files")], ["dupes", Tr.t("Duplicates")]]
+                        model: [["map", Tr.t("Map")], ["big", Tr.t("Biggest files")], ["dupes", Tr.t("Duplicates")], ["caches", Tr.t("Caches")]]
                         Choice { required property var modelData; text: modelData[1]; selected: DiskUsage.view === modelData[0]; onClicked: DiskUsage.setView(modelData[0]) }
                     }
                     IconButton { icon: "go-previous"; size: Theme.px(28); tip: Tr.t("Back (Esc)"); enabled: DiskUsage.history.length > 0; onClicked: DiskUsage.back() }
@@ -105,6 +105,7 @@ AppWindow {
                         Layout.fillWidth: true
                         text: DiskUsage.scanning ? Tr.t("Looking…")
                             : DiskUsage.view === "dupes" ? (DiskUsage.dupes.length ? Tr.t("%1 sets of identical files · %2 could be freed", DiskUsage.dupes.length, DiskUsage.humanSize(DiskUsage.wasted)) : Tr.t("No duplicates here"))
+                            : DiskUsage.view === "caches" ? (DiskUsage.caches.length ? Tr.t("%1 cache folders · %2 in all", DiskUsage.caches.length, DiskUsage.humanSize(DiskUsage.cacheTotal)) : Tr.t("No caches here"))
                             : Tr.t("The biggest files in this folder and the ones in it")
                         color: Theme.dim
                         font.family: Theme.font
@@ -122,6 +123,7 @@ AppWindow {
                     spacing: Theme.px(2)
                     // one row per file; a duplicate set's rows follow its header
                     model: DiskUsage.view === "big" ? DiskUsage.big.map(e => ({ path: e.path, size: e.size }))
+                         : DiskUsage.view === "caches" ? DiskUsage.caches.map(e => ({ path: e.path, size: e.size }))
                          : [].concat(...DiskUsage.dupes.map((g, i) => [{ head: true, size: g.size, n: g.paths.length, g: i }]
                                                               .concat(g.paths.map((p, j) => ({ path: p, size: g.size, first: j === 0 })))))
                     delegate: Rectangle {

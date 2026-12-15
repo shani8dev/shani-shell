@@ -33,9 +33,12 @@ Scope {
             WlrLayershell.namespace: "shani-left-rail"
             WlrLayershell.layer: WlrLayer.Top
             exclusionMode: ExclusionMode.Normal
-            exclusiveZone: implicitWidth
+            // stepped aside for a maximized window (Services/Hiding), as the
+            // bar and dock do: the window gets the edge back
+            readonly property bool dodged: Hiding.maximized(modelData.name)
+            exclusiveZone: dodged ? 0 : implicitWidth
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            visible: Settings.data.leftRail && !Lock.locked && FormFactor.hasRail(modelData.name)
+            visible: Settings.data.leftRail && !Lock.locked && FormFactor.hasRail(modelData.name) && !dodged
             // only the card takes the pointer; the strip around it is wallpaper
             mask: Region { item: card }
 

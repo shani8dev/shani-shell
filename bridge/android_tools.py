@@ -393,12 +393,19 @@ def _load_manifest(path: Path) -> dict:
         return {}
 
 
-def _save_manifest(path: Path, data: dict) -> None:
+def _write_if_changed(path: Path, text: str) -> None:
+    """Write only when the contents differ (KAAL's zero-write save)."""
     try:
+        if path.is_file() and path.read_text(encoding="utf-8") == text:
+            return
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, indent=1, sort_keys=True), encoding="utf-8")
+        path.write_text(text, encoding="utf-8")
     except OSError:
         pass
+
+
+def _save_manifest(path: Path, data: dict) -> None:
+    _write_if_changed(path, json.dumps(data, indent=1, sort_keys=True))
 
 
 def _seen(row: dict, manifest: dict) -> bool:
@@ -880,12 +887,7 @@ def _last_connection() -> str:
 
 
 def _remember_connection(serial: str) -> None:
-    path = _last_state_path()
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"serial": serial}), encoding="utf-8")
-    except OSError:
-        pass
+    _write_if_changed(_last_state_path(), json.dumps({"serial": serial}))
 
 
 def auto_import_pending(serial: str = "") -> bool:
@@ -1201,10 +1203,7 @@ def cmd_forget() -> dict:
         _adb("disconnect", device, timeout=20)
     serial, _name, _via, _problem = _connected()
     if serial:
-        try:
-            _forgotten_file().write_text(serial + "\n", encoding="utf-8")
-        except OSError:
-            pass
+        _write_if_changed(_forgotten_file(), serial + "\n")
     paired = bool(_bt_phones()) or bool(_known_wifi()) or bool(serial)
     return _answer("; ".join(errors)[:200], paired=paired)
 

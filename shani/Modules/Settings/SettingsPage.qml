@@ -1166,6 +1166,13 @@ ColumnLayout {
                         }
                     }
                 }
+                Picks {
+                    visible: page.d.dock
+                    label: Tr.t("Dock hover zoom")
+                    options: [{ label: Tr.t("Off"), value: 0 }, { label: Tr.t("Subtle"), value: 0.12 }, { label: Tr.t("Strong"), value: 0.35 }]
+                    current: page.d.dockZoom
+                    onPicked: v => page.d.dockZoom = v
+                }
                 SwitchRow { Layout.fillWidth: true; text: Tr.t("Bar passes clicks through"); hint: Tr.t("empty bar space belongs to the window behind it"); checked: page.d.barClickThrough; onToggled: on => page.d.barClickThrough = on }
                 SwitchRow { Layout.fillWidth: true; text: Tr.t("Hide the volume icon"); checked: page.d.hideVolumeGlyph; onToggled: on => page.d.hideVolumeGlyph = on }
                 SwitchRow { Layout.fillWidth: true; text: Tr.t("Hide the brightness icon"); checked: page.d.hideBrightnessGlyph; onToggled: on => page.d.hideBrightnessGlyph = on }

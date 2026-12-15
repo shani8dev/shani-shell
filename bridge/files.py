@@ -108,10 +108,63 @@ def birth_time(st):
     return int(st.st_ctime * 1000), True
 
 
+FOLDER_COLORS = ("red", "orange", "green", "blue", "purple")
+_folder_colors_cache = None
+
+
+def _folder_colors_file():
+    return os.path.join(
+        os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
+        "shani-shell",
+        "folder-colors.json",
+    )
+
+
+def folder_colors():
+    """path -> colour name for folders the person tinted (KAAL's folder
+    colours), loaded once and kept in step by set_folder_color."""
+    global _folder_colors_cache
+    if _folder_colors_cache is None:
+        try:
+            with open(_folder_colors_file(), encoding="utf-8") as fh:
+                data = json.load(fh)
+            _folder_colors_cache = (
+                {p: c for p, c in data.items() if c in FOLDER_COLORS}
+                if isinstance(data, dict)
+                else {}
+            )
+        except (OSError, ValueError):
+            _folder_colors_cache = {}
+    return _folder_colors_cache
+
+
+def set_folder_color(path, color):
+    global _folder_colors_cache
+    color = (color or "").strip().lower()
+    if color and color not in FOLDER_COLORS:
+        return {"error": "unknown colour"}
+    path = os.path.abspath(path)
+    colors = dict(folder_colors())
+    if color:
+        colors[path] = color
+    else:
+        colors.pop(path, None)
+    data = (json.dumps(colors, indent=1, sort_keys=True) + "\n").encode("utf-8")
+    f = _folder_colors_file()
+    if not _same_bytes(f, data):
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        tmp = f + ".tmp"
+        with open(tmp, "wb") as fh:
+            fh.write(data)
+        os.replace(tmp, f)
+    _folder_colors_cache = colors
+    return {"colors": colors, "color": color}
+
+
 def entry_of(name, path, st, is_dir):
     ext = os.path.splitext(name)[1].lower()
     btime, btime_is_ctime = birth_time(st)
-    return {
+    entry = {
         "name": name,
         "path": path,
         "isDir": is_dir,
@@ -122,6 +175,11 @@ def entry_of(name, path, st, is_dir):
         "ext": ext,
         "image": ext in IMAGE_EXTS,
     }
+    if is_dir:
+        color = folder_colors().get(path)
+        if color:
+            entry["color"] = color
+    return entry
 
 
 RECENT = "recent:"
@@ -446,6 +504,16 @@ def tree_lines(root, max_depth=TREE_MAX_DEPTH, max_entries=TREE_MAX_ENTRIES):
     }
 
 
+def _same_bytes(path, data):
+    """True when path already holds exactly data (KAAL's write-if-changed:
+    an unchanged save writes zero bytes and keeps the file's mtime)."""
+    try:
+        with open(path, "rb") as f:
+            return f.read() == data
+    except OSError:
+        return False
+
+
 def save_tree(root, out):
     """Write the tree to `out` via argv (never a shell), atomically."""
     result = tree_lines(root)
@@ -455,6 +523,13 @@ def save_tree(root, out):
     folder = os.path.dirname(target)
     if not os.path.isdir(folder):
         return {"error": "that folder does not exist"}
+    if os.path.isfile(target) and _same_bytes(target, result["text"].encode("utf-8")):
+        return {
+            "saved": target,
+            "folders": result["folders"],
+            "files": result["files"],
+            "truncated": result["truncated"],
+        }
     fd, tmp = tempfile.mkstemp(prefix=".shani-tree-", dir=folder)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -919,6 +994,8 @@ def set_starred(paths, on):
         if on
         else [p for p in have if p not in paths]
     )
+    if new == have:
+        return {"starred": new}  # already in that state: write nothing
     f = _starred_file()
     os.makedirs(os.path.dirname(f), exist_ok=True)
     tmp = f + ".tmp"
@@ -1739,6 +1816,20 @@ def props(paths, seconds=3.0):
     return out
 
 
+def file_sha256(path):
+    """One file's SHA-256 (KAAL's Inspector checksum), streamed: Properties
+    shows it beside the dates. Regular files only."""
+    import hashlib
+
+    if not os.path.isfile(path) or os.path.islink(path):
+        return {"error": "not a regular file"}
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 20):
+            h.update(chunk)
+    return {"sha256": h.hexdigest()}
+
+
 def batch_rename(pattern, paths):
     """ "Holiday #" -> "Holiday 01.jpg", "Holiday 02.jpg" ... in the order given; the
     extension stays; "#" missing: the number goes after the name. Never over a file
@@ -2196,6 +2287,14 @@ def main(argv):
             print(json.dumps(save_tree(args[0], out or (rest[0] if rest else ""))))
         elif cmd == "props" and args:
             print(json.dumps(props(args)))
+        elif cmd == "sha256" and args:
+            print(json.dumps(file_sha256(args[0])))
+        elif cmd == "folder-colors":
+            print(json.dumps({"colors": folder_colors()}))
+        elif cmd == "folder-color" and args:
+            print(
+                json.dumps(set_folder_color(args[0], args[1] if len(args) > 1 else ""))
+            )
         elif cmd == "batch-rename" and len(args) >= 2:
             print(json.dumps(batch_rename(args[0], args[1:])))
         elif cmd in ("bookmark-add", "bookmark-remove") and args:

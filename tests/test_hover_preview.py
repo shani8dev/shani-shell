@@ -17,6 +17,19 @@ def test_window_preview_uses_grim_geometry():
     )  # clipped to output
 
 
+def test_window_preview_scales_logical_rect_for_grim():
+    # Displays and niri geometry are logical; grim -g takes physical pixels
+    assert "o.scale" in wp
+    assert "x1 * s" in wp and "(x2 - x1) * s" in wp
+
+
+def test_dock_preview_uses_the_hovered_windows_output():
+    # a dock on monitor B must capture a window on monitor A from A's geometry
+    assert "Niri.workspaces.find" in dock
+    assert "output: previewOutput()" in dock
+    assert "output: Niri.focusedOutput" not in dock
+
+
 def test_hover_peek_is_nonfocusing_popup():
     assert "PopupWindow" in peek
     assert "anchor.item" in peek

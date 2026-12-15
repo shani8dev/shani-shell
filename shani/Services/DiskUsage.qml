@@ -149,9 +149,11 @@ Singleton {
     // ---- the other views: the biggest files, and duplicates (bridge/dupes.py), of
     //      the folder on screen - marked and trashed the same way as the map's
     readonly property string dupesTool: ToolPath.of(Quickshell.env("SHANI_DUPES_TOOL"), "dupes.py")
-    property string view: "map"            // map | big | dupes
+    property string view: "map"            // map | big | dupes | caches
     property var big: []                   // [{ path, size, mtime }]
     property var dupes: []                 // [{ size, paths: [oldest first] }]
+    property var caches: []                // [{ path, size }] ~/.cache, biggest first
+    readonly property real cacheTotal: caches.reduce((s, e) => s + (e.size || 0), 0)
     readonly property real wasted: dupes.reduce((s, g) => s + g.size * (g.paths.length - 1), 0)
     function setView(v) {
         view = v;
@@ -164,7 +166,7 @@ Singleton {
             root.scanning = false;
             let r = [];
             try { r = JSON.parse(out); } catch (e) { root.error = code === 124 ? "the scan took too long" : "bad output"; }
-            if (v === "big") root.big = r; else root.dupes = r;
+            if (v === "big") root.big = r; else if (v === "caches") root.caches = r; else root.dupes = r;
         }, 0, 300000);
     }
     // a group's copies all marked but the oldest (the one most likely the original)

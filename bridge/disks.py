@@ -182,11 +182,25 @@ def relabel(device: str, label: str) -> int:
     return 0
 
 
+def _fs_type(device: str) -> str:
+    try:
+        return (
+            run(["blkid", "-o", "value", "-s", "TYPE", device]).stdout.strip().lower()
+        )
+    except OSError:
+        return ""
+
+
 def fsck_check(device: str) -> int:
-    """Read-only filesystem check — fsck -n never repairs anything."""
+    """Read-only filesystem check — never repairs anything. NTFS goes through
+    ntfsfix -n, which reports hibernation and dirty-volume state fsck hides
+    (KAAL's drives diagnose); everything else is fsck -n."""
     if _block_running_root(device):
         return 1
-    r = run(["fsck", "-n", device])
+    if _fs_type(device) == "ntfs":
+        r = run(["ntfsfix", "-n", device])
+    else:
+        r = run(["fsck", "-n", device])
     print(
         json.dumps(
             {
@@ -197,6 +211,35 @@ def fsck_check(device: str) -> int:
         )
     )
     return 0
+
+
+def ntfs_repair(device: str) -> int:
+    """Repair an NTFS volume's dirty/hibernation flags (KAAL's fix-ntfs):
+    ntfsfix on an unmounted, non-system NTFS volume only. The read-only
+    check above stays the first step; this writes."""
+    if _block_running_root(device):
+        return 1
+    if device_fstype(device).lower() != "ntfs":
+        print(json.dumps({"error": "Not an NTFS filesystem"}))
+        return 1
+    mounted = run(["findmnt", "-n", "-o", "TARGET", device])
+    if mounted.returncode == 0 and mounted.stdout.strip():
+        print(json.dumps({"error": "Unmount it first"}))
+        return 1
+    if not shutil.which("ntfsfix"):
+        print(json.dumps({"error": "ntfsfix is not installed (ntfs-3g)"}))
+        return 1
+    r = run(["ntfsfix", device])
+    print(
+        json.dumps(
+            {
+                "ok": r.returncode == 0,
+                "code": r.returncode,
+                "output": (r.stdout + "\n" + r.stderr).strip() or "NTFS repaired",
+            }
+        )
+    )
+    return 0 if r.returncode == 0 else 1
 
 
 def badblocks_scan(device: str) -> int:
@@ -582,6 +625,12 @@ def main(argv: list[str]) -> int:
             print("fsck needs a device", file=sys.stderr)
             return 2
         return fsck_check(argv[2])
+
+    if cmd == "ntfs-repair":
+        if len(argv) < 3:
+            print("ntfs-repair needs a device", file=sys.stderr)
+            return 2
+        return ntfs_repair(argv[2])
 
     if cmd == "badblocks":
         if len(argv) < 3:

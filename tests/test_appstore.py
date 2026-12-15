@@ -17,6 +17,7 @@ case "$1 $2" in
 "list --app") case "$3" in --columns=application) printf 'org.example.Notes\n';; *) printf 'org.example.Notes\tNotes\t1.2\tflathub\tsystem\t12.0 MB\n';; esac ;;
 "remote-ls --updates") printf 'org.example.Notes\n' ;;
 "install -y") printf 'Installing 1/2\r 10%%\r 55%%\n Installing 2/2 100%%\n' ;;
+"uninstall --unused") printf 'Would remove: org.example.Runtime\nWould remove: org.example.Platform\n' ;;
 "uninstall -y") echo "error: nope" >&2; exit 1 ;;
 esac
 """
@@ -165,3 +166,17 @@ def test_appimage_added_and_removed(tmp_path):
     assert run(tmp_path, "appimages")[0] == [
         {"path": str(dst), "name": "Tool-1.0", "added": True}
     ]
+
+
+def test_unused_runtimes_counted_and_removed(tmp_path):
+    # KAAL's unused sweep for runtimes: dry-run count, then the real removal
+    assert run(tmp_path, "unused")[0] == {"unused": 2}
+    env = dict(os.environ, SHANI_FLATPAK=str(tmp_path / "flatpak"), T=str(tmp_path))
+    r = subprocess.run(
+        [sys.executable, str(BRIDGE), "unused-remove"],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    assert r.returncode == 0
+    assert "uninstall --unused -y" in (tmp_path / "calls").read_text()

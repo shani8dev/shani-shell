@@ -594,7 +594,7 @@ Singleton {
     function defaultName(paths) {
         return !paths || !paths.length ? "" : paths.length === 1 ? paths[0].split("/").pop().replace(/\.[^.\/]+$/, "") : Tr.t("Archive");
     }
-    readonly property var formats: [{ ext: "zip", label: "ZIP" }, { ext: "tar.gz", label: "tar.gz" }, { ext: "tar.xz", label: "tar.xz" }, { ext: "7z", label: "7z" }]
+    readonly property var formats: [{ ext: "zip", label: "ZIP" }, { ext: "tar.gz", label: "tar.gz" }, { ext: "tar.xz", label: "tar.xz" }, { ext: "tar.zst", label: "tar.zst" }, { ext: "7z", label: "7z" }]
     function create(given, ext, name, pass) {
         // a list, however it came (a JS array, a QML list, one path)
         const paths = typeof given === "string" ? [given] : Array.from(given || []).map(String);

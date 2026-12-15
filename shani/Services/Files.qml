@@ -922,6 +922,17 @@ Singleton {
         run([on ? "star-add" : "star-remove"].concat(ps), r => { root.starred = r.starred || []; });
     }
 
+    // ---- folder colours (files.py folder-color): a dot on the tile --------------
+    property var folderColors: ({})
+    function loadFolderColors() { run(["folder-colors"], r => { root.folderColors = r.colors || ({}); }); }
+    function folderColorOf(p) { return root.folderColors[p] || ""; }
+    function setFolderColor(path, color) {
+        run(["folder-color", path, color || ""], r => {
+            if (r.colors) root.folderColors = r.colors;
+            root.error = r.error || "";
+        });
+    }
+
     // ---- rights: who may read, change and run it (files.py chmod-pairs, with undo) ----
     function setRights(pairs, label) {
         if (!pairs || !pairs.length) return;
@@ -1696,6 +1707,7 @@ Singleton {
         root.places_((r) => { root.places = r.places || []; });
         root.loadDevices();
         root.loadStarred();
+        root.loadFolderColors();
         root.loadTemplates();
         root.loadShares();
     }

@@ -429,7 +429,13 @@ PanelWindow {
                 out.push({ title: Tr.t("Frequent"), grid: true, group: "app", items: frequent.map(appItem) });
             // Queries submitted earlier (Spotlight's recent searches): one tap
             // re-runs one, Shift+Delete forgets it, the last row clears them all.
-            const hs = LauncherEntries.searchHistory;
+            // the app grid comes before history: with a long memory the
+            // searches and files below would otherwise push every app off
+            // screen, and finding an app means scrolling past your past
+            const all = win.apps.filter(a => win.category === "All" || [].concat(a.categories || []).indexOf(win.category) >= 0)
+                .sort((a, b) => a.name.localeCompare(b.name));
+            out.push({ title: Tr.t("All apps"), grid: true, chips: true, group: "app", items: all.map(appItem) });
+            const hs = LauncherEntries.searchHistory.slice(0, 4);
             if (hs.length) {
                 const hitems = hs.map(h => ({ kind: "history", icon: "edit-find", title: h,
                     subtitle: Tr.t("Enter to search again · Shift+Delete to forget"),
@@ -439,12 +445,9 @@ PanelWindow {
                     subtitle: Tr.t("Forget every recent search"), run: () => LauncherEntries.clearHistory() });
                 out.push({ title: Tr.t("Recent searches"), group: "history", items: hitems });
             }
-            for (const g of win.groupRecent(win.recent.slice(0, 18), 6))
+            for (const g of win.groupRecent(win.recent.slice(0, 8), 3))
                 out.push({ title: g.key ? Tr.t("Recent files") + " · " + g.label : g.label,
                            group: "file", items: g.items.map(r => fileItem(r.path, r.app)) });
-            const all = win.apps.filter(a => win.category === "All" || [].concat(a.categories || []).indexOf(win.category) >= 0)
-                .sort((a, b) => a.name.localeCompare(b.name));
-            out.push({ title: Tr.t("All apps"), grid: true, chips: true, group: "app", items: all.map(appItem) });
             return out;
         }
         if (q.startsWith("?")) {
