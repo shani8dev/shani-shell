@@ -32,6 +32,7 @@ def fetch_module():
     ).items():
         setattr(fitz, k, v)
     sys.modules["fitz"] = fitz
+    sys.modules["pymupdf"] = fitz  # pdfform imports pymupdf first
     spec = importlib.util.spec_from_file_location("pdfform_gap", TOOL)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

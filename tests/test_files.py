@@ -306,6 +306,7 @@ def test_nothing_is_deleted_by_the_file_manager():
         "take_back": ["rmdir", "remove"],
         "finish_move": ["remove", "rmdir"],
         "_drop": ["remove"],
+        "try_reflink": ["remove"],  # its own failed-clone partial file only
     }
     for fn in ast.walk(cj):
         if not isinstance(fn, ast.FunctionDef):
@@ -329,9 +330,7 @@ def test_nothing_is_deleted_by_the_file_manager():
             f for f in ast.walk(cj) if isinstance(f, ast.FunctionDef) and f.name == name
         ),
     )
-    assert "os.remove(part)" in seg(
-        "copy_file"
-    ) and 'part = os.path.join(os.path.dirname(dst), ".%s.shani-part"' in seg(
+    assert "os.remove(part)" in seg("copy_file") and '".%s.shani-part"' in seg(
         "copy_file"
     )
     assert "for p in reversed(self.made)" in seg(

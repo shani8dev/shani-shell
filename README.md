@@ -333,7 +333,12 @@ Settings: `~/.config/shani-shell/settings.json` — any subset of the keys in
 ### Packaging
 `shani-pkgbuilds/shani-shell` (this repo) and `shani-pkgbuilds/shani-desktop-niri`
 (the session: niri config with keybinds, greetd + this greeter, portals, the
-tools every tile uses). Development: link the checkout over the packaged config:
+tools every tile uses).
+On Ubuntu/Debian, `packaging/ubuntu/build.sh` builds `shani-shell` as an
+architecture-independent `.deb` (Quickshell and niri come from
+`ppa:duxlabs/dux-repo`), and `build-shani-debs.sh` converts the companion
+packages (`shani-chronoa`, `chrono-services`, `jyotish-engine`, `shani-backup`,
+`shani-link`) from their Arch artifacts. Development: link the checkout over the packaged config:
 `ln -s ~/Documents/shani/shani-shell/shani ~/.config/quickshell/shani`
 
 ### Settings: one place for each thing

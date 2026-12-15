@@ -37,7 +37,14 @@ def bridge_module():
 
 
 def cli(args, tmp_path):
-    env = {**os.environ, "XDG_DATA_HOME": str(tmp_path)}
+    # hermetic: the sibling phone checkout on PYTHONPATH would make summary
+    # talk to the real watch service and hang past the timeout
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("PYTHONPATH", "CHRONO_SERVICES_LIB")
+    }
+    env["XDG_DATA_HOME"] = str(tmp_path)
     return subprocess.run(
         [sys.executable, str(BRIDGE)] + args,
         capture_output=True,
@@ -181,6 +188,7 @@ def test_invalid_logs_are_answered_not_exceptions(tmp_path):
 def test_import_csv_and_json_into_the_same_journal(tmp_path):
     # days relative to today: "history 7" is the last week, so fixed dates rot
     import datetime
+
     d1 = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
     d2 = (datetime.date.today() - datetime.timedelta(days=2)).isoformat()
     csv = tmp_path / "days.csv"
@@ -206,9 +214,7 @@ def test_import_csv_and_json_into_the_same_journal(tmp_path):
     by_day = {row["day"]: row for row in answer(["history", "7"], tmp_path)}
     assert by_day[d1]["steps"] == 6000
     assert by_day[d1]["deep_min"] == 60
-    assert (
-        by_day[d2]["steps"] == 7000 and by_day[d2]["rem_min"] == 15
-    )
+    assert by_day[d2]["steps"] == 7000 and by_day[d2]["rem_min"] == 15
     assert any(w["kind"] == "Yoga" for w in answer(["workouts"], tmp_path))
 
 

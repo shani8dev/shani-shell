@@ -62,7 +62,7 @@ def test_disks_filesystem_checks_need_an_unmounted_volume():
     assert "(d.children || []).some(c => (c.mountpoints || []).length > 0)" in w
     assert "function canScan(d)" in w
     assert "!win.isMounted(d)" in w
-    assert w.count("enabled: win.canScan(modelData)") == 2
+    assert w.count("enabled: win.canScan(modelData)") == 3
     assert 'Tr.t("Unmount this filesystem before checking it")' in w
     # the existing two-click confirmation is untouched
     assert 'win.confirmAction === "fsck-" + modelData.path' in w

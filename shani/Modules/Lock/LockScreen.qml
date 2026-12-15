@@ -90,7 +90,7 @@ Scope {
     Process {
         id: bioProbe
         command: ["sh", "-c", Quickshell.env("SHANI_BIOMETRIC_PROBE")
-            || '{ test -S /run/linux-hello.sock && test -e /usr/lib/security/pam_linux_hello.so; } || { test -e /usr/lib/security/pam_fprintd.so && fprintd-list "$USER" 2>/dev/null | grep -q "#[0-9]"; }']
+            || 'has() { for d in /usr/lib/security /lib/*/security /usr/lib/*/security; do [ -e "$d/$1" ] && return 0; done; return 1; }; { test -S /run/linux-hello.sock && has pam_linux_hello.so; } || { has pam_fprintd.so && fprintd-list "$USER" 2>/dev/null | grep -q "#[0-9]"; }']
         onExited: code => { root.biometric = code === 0; root.startBio(); }
     }
     Connections {
