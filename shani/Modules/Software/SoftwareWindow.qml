@@ -958,7 +958,7 @@ AppWindow {
             visible: win.tab === "leftovers" && (win.leftoversLoaded || win.leftovers.length > 0)
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: win.leftovers.length ? Tr.t("What apps you removed left behind in your home folder (their settings and data):") : Tr.t("Removed apps left nothing behind.")
+            text: win.leftovers.length ? Tr.t("What removed apps left behind (settings and data):") : Tr.t("Removed apps left nothing behind.")
             color: Theme.dim; font.family: Theme.font; font.pixelSize: Theme.type("body")
         }
         ListView {
@@ -974,7 +974,7 @@ AppWindow {
                 id: lrow
                 required property var modelData
                 width: llist.width
-                Text { Layout.fillWidth: true; elide: Text.ElideMiddle; text: lrow.modelData.id + "  ·  " + win.human(lrow.modelData.size); color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.type("body") }
+                Text { Layout.fillWidth: true; elide: Text.ElideMiddle; text: lrow.modelData.kind === "deb" ? lrow.modelData.id.slice(4) + "  ·  " + Tr.t("configuration only") : lrow.modelData.id + "  ·  " + win.human(lrow.modelData.size); color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.type("body") }
                 Button {
                     text: win.removingLeftover === lrow.modelData.id ? Tr.t("Click again to remove") : Tr.t("Move to the trash")
                     enabled: !jobProc.running

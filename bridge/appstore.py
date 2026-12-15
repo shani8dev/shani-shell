@@ -558,15 +558,33 @@ def flatpak_unused() -> int:
 
 
 def leftovers() -> list[dict]:
+    rows = []
     base = os.path.join(HOME, ".var", "app")
-    if not os.path.isdir(base):
-        return []
-    have = _installed_ids()
-    return [
-        {"id": n, "path": os.path.join(base, n), "size": _du(os.path.join(base, n))}
-        for n in sorted(os.listdir(base))
-        if n not in have and os.path.isdir(os.path.join(base, n))
-    ]
+    if os.path.isdir(base):
+        have = _installed_ids()
+        rows += [
+            {"id": n, "path": os.path.join(base, n), "size": _du(os.path.join(base, n))}
+            for n in sorted(os.listdir(base))
+            if n not in have and os.path.isdir(os.path.join(base, n))
+        ]
+    # deb remnants: removed packages whose configuration files stayed (rc
+    # state) - KAAL's orphan sweep for apt systems; purging asks via pkexec
+    try:
+        r = subprocess.run(
+            ["dpkg-query", "-W", "-f=${db:Status-Abbrev} ${Package}\n"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        for line in (r.stdout or "").splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[0] == "rc":
+                rows.append(
+                    {"id": "deb:" + parts[1], "path": "", "size": 0, "kind": "deb"}
+                )
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return rows
 
 
 def _trash(path: str) -> dict:
@@ -929,14 +947,35 @@ def main(argv: list[str]) -> int:
         elif cmd == "leftovers":
             out = leftovers()
         elif cmd == "leftover-remove" and len(args) == 1:
-            p = os.path.join(HOME, ".var", "app", os.path.basename(args[0]))
-            out = (
-                _trash(p)
-                if _safe_id(args[0])
-                and os.path.isdir(p)
-                and args[0] not in _installed_ids()
-                else {"error": "not a leftover"}
-            )
+            if args[0].startswith("deb:"):
+                pkg = args[0][4:]
+                if not re.fullmatch(r"[a-z0-9][a-z0-9+.\-]*", pkg):
+                    out = {"error": "not a leftover"}
+                else:
+                    r = subprocess.run(
+                        ["pkexec", "dpkg", "--purge", pkg],
+                        capture_output=True,
+                        text=True,
+                        timeout=120,
+                    )
+                    out = (
+                        {"ok": True}
+                        if r.returncode == 0
+                        else {
+                            "error": (
+                                r.stderr.strip().splitlines() or ["purge failed"]
+                            )[-1][:160]
+                        }
+                    )
+            else:
+                p = os.path.join(HOME, ".var", "app", os.path.basename(args[0]))
+                out = (
+                    _trash(p)
+                    if _safe_id(args[0])
+                    and os.path.isdir(p)
+                    and args[0] not in _installed_ids()
+                    else {"error": "not a leftover"}
+                )
         elif cmd == "nix-tools":
             out = nix_tools()
         elif cmd in ("nix-install", "nix-remove") and len(args) == 1:

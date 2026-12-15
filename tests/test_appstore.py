@@ -129,7 +129,7 @@ def test_leftovers(tmp_path):
     )
     (tmp_path / "home" / ".var" / "app" / "org.example.Notes").mkdir(parents=True)
     r, _ = run(tmp_path, "leftovers")
-    assert r == [
+    assert [x for x in r if x.get("kind") != "deb"] == [
         {
             "id": "org.gone.App",
             "path": str(tmp_path / "home" / ".var" / "app" / "org.gone.App"),
@@ -166,6 +166,18 @@ def test_appimage_added_and_removed(tmp_path):
     assert run(tmp_path, "appimages")[0] == [
         {"path": str(dst), "name": "Tool-1.0", "added": True}
     ]
+
+
+def test_leftovers_include_deb_config_remnants(tmp_path):
+    rows = run(tmp_path, "leftovers")[0]
+    assert isinstance(rows, list)
+    for r in rows:
+        if r.get("kind") == "deb":
+            assert r["id"].startswith("deb:") and r["size"] == 0
+    # an invalid purge target is refused before pkexec is ever reached
+    assert run(tmp_path, "leftover-remove", "deb:../../etc")[0] == {
+        "error": "not a leftover"
+    }
 
 
 def test_unused_runtimes_counted_and_removed(tmp_path):
