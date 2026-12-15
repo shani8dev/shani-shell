@@ -25,16 +25,41 @@ PanelWindow {
     // after the opening focus (Ui.focusFirst keeps the first control in view,
     // which scrolled straight back to the top) and the details' own layout
     Timer { id: detailsScroll; interval: 200; onTriggered: win.showDetails() }
+    // a section jump stays pending until the column has settled tall enough
+    // to actually reach it (notes/details load async and grow the column)
+    property bool scrollPending: false
     function showDetails() {
-        if (Ui.expanded === "" || !details.visible)
+        if (Ui.expanded === "")
             return;
-        const top = details.y - Theme.px(8);
-        flick.contentY = Math.max(flick.originY, Math.min(top, flick.originY + flick.contentHeight - flick.height));
+        scrollPending = true;
+        applyScroll();
         // and the keyboard with it: focus left on the first control at the top
         // pulled the panel back up the moment anything in the list relaid out
-        // (a rename, a device connecting), since the focused control is kept in view
+        // (a rename, a device connecting), since the focused control is kept in view.
+        // The bell's section has no detail pane, so focus lands there instead.
         if (!win.narrow)
-            Ui.focusFirst(details);
+            Ui.focusFirst(Ui.expanded === "notifications" ? notifSection : details);
+    }
+    function applyScroll() {
+        // the bell's "notifications" has no detail pane: its section is at
+        // the foot of the column. Anything else unknown opens at the sliders.
+        const target = Ui.expanded === "notifications" ? notifSection
+            : details.visible ? details : null;
+        if (!target || Ui.expanded === "") {
+            scrollPending = false;
+            return;
+        }
+        const top = target.y - Theme.px(8);
+        // already on screen: do not jump (expanding from a tile in view
+        // used to yank the column away from under the pointer)
+        if (top >= flick.contentY && top < flick.contentY + flick.height) {
+            scrollPending = false;
+            return;
+        }
+        flick.contentY = Math.max(flick.originY, Math.min(top, flick.originY + flick.contentHeight - flick.height));
+        // clamped short of the target: stay pending for the next relayout
+        if (top >= flick.contentY && top < flick.contentY + flick.height)
+            scrollPending = false;
     }
     screen: Ui.screen
     Accessible.role: Accessible.Pane
@@ -134,6 +159,7 @@ PanelWindow {
                 } else {
                     if (Theme.animExit > 0) exitDelay.restart();
                     win.confirm = "";      // stale two-click power confirm must not survive a close
+                    win.scrollPending = false;
                 }
             }
         }
@@ -175,6 +201,7 @@ PanelWindow {
             anchors.fill: parent
             anchors.margins: Theme.px(16)
             contentHeight: col.implicitHeight
+            onContentHeightChanged: if (win.scrollPending) win.applyScroll()
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
@@ -221,7 +248,7 @@ PanelWindow {
                 SidebarNowPlaying { objectName: "region:nowplaying"; Layout.fillWidth: true; sidebar: win; visible: win.player !== null }
 
                 // ---- notifications ------------------------------------------
-                SidebarNotifications { objectName: "region:notifications"; Layout.fillWidth: true }
+                SidebarNotifications { id: notifSection; objectName: "region:notifications"; Layout.fillWidth: true }
 
                 Item { implicitHeight: Theme.px(4) }
             }

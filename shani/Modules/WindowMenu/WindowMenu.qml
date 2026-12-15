@@ -8,6 +8,7 @@
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Common
 import qs.Services
@@ -167,16 +168,23 @@ PanelWindow {
         x: card.x + card.width + 8
         y: card.y
         width: Theme.px(300)
-        height: menuCol.implicitHeight + 16
+        height: Math.min(menuCol.implicitHeight + 16, parent.height - Theme.px(16))
         Keys.onEscapePressed: {
             if (win.openMenu >= 0) { win.openMenu = -1; win.expanded = ({}); Ui.focusFirst(chipRow); }
             else Ui.windowMenu = false;
         }
         MouseArea { anchors.fill: parent }
-        ColumnLayout {
-            id: menuCol
+        // a long app menu scrolls inside the card
+        Flickable {
             anchors.fill: parent
             anchors.margins: Theme.px(8)
+            clip: true
+            contentHeight: menuCol.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+        ColumnLayout {
+            id: menuCol
+            width: parent.width
             spacing: 1
             Repeater {
                 model: win.openItems
@@ -234,6 +242,7 @@ PanelWindow {
                     }
                 }
             }
+        }
         }
     }
 

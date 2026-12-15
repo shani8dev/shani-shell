@@ -11,6 +11,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick
+import QtQuick.Controls
 import Qt.labs.folderlistmodel
 import qs.Common
 import qs.Services
@@ -637,18 +638,24 @@ PanelWindow {
                     strong: true
                     radius: Theme.px(12)
                     width: Theme.px(190)
-                    height: menuCol.implicitHeight + 12
+                    height: Math.min(menuCol.implicitHeight + 12, Theme.px(420))
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.top
                     anchors.bottomMargin: Theme.px(16)
                     z: 10
                     Accessible.role: Accessible.Pane
                     Accessible.name: cell.modelData.entry ? cell.modelData.entry.name : cell.modelData.id
+                    // many windows/actions: the menu scrolls, capped
+                    Flickable {
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        clip: true
+                        contentHeight: menuCol.implicitHeight
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                     Column {
                         id: menuCol
-                        x: 6
-                        y: 6
-                        width: parent.width - 12
+                        width: parent.width
                         Repeater {
                             model: [
                                 // its windows by title (the taskbar's window list), then the
@@ -708,6 +715,7 @@ PanelWindow {
                                 KeyFocus { radius: Theme.px(8); onActivated: { parent.modelData.run(); if (!parent.modelData.keep) { win.setMenu(-1); tileFocus.forceActiveFocus(Qt.TabFocusReason); } } }
                             }
                         }
+                    }
                     }
                 }
                 ToolTipText {

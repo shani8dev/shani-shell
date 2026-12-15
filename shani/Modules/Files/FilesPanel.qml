@@ -503,6 +503,9 @@ AppWindow {
         const c = Files.folderColorOf(p);
         return c === "" ? "transparent" : (folderTints[c] || "transparent");
     }
+    function folderColorName(p) {
+        return ({ red: Tr.t("Red"), orange: Tr.t("Orange"), green: Tr.t("Green"), blue: Tr.t("Blue"), purple: Tr.t("Purple") })[Files.folderColorOf(p)] || "";
+    }
 
     // entries the surface actually shows after the folders-only filter
     property var visibleEntries: []
@@ -1416,7 +1419,7 @@ AppWindow {
                                 }
                                 KeyFocus {
                                     id: cellFocus
-                                    name: cell.modelData.name + (cell.modelData.isDir ? ", " + Tr.t("folder") : "") + (win.folderTint(cell.modelData.path) !== "transparent" ? ", " + Files.folderColorOf(cell.modelData.path) : "")
+                                    name: cell.modelData.name + (cell.modelData.isDir ? ", " + Tr.t("folder") : "") + (win.folderTint(cell.modelData.path) !== "transparent" ? ", " + win.folderColorName(cell.modelData.path) : "")
                                     columns: Math.max(1, Math.floor(grid.width / grid.cellWidth))
                                     ordered: grid.orderedFocus
                                     onActivated: Files.openEntry(cell.modelData.path)
@@ -1543,7 +1546,7 @@ AppWindow {
                                     onDoubleClicked: Files.openEntry(row.modelData.path)
                                 }
                                 KeyFocus {
-                                    name: row.modelData.name + (row.modelData.isDir ? ", " + Tr.t("folder") : "") + (win.folderTint(row.modelData.path) !== "transparent" ? ", " + Files.folderColorOf(row.modelData.path) : "")
+                                    name: row.modelData.name + (row.modelData.isDir ? ", " + Tr.t("folder") : "") + (win.folderTint(row.modelData.path) !== "transparent" ? ", " + win.folderColorName(row.modelData.path) : "")
                                     onActivated: Files.openEntry(row.modelData.path)
                                     peekable: true
                                     onPeek: QuickLook.open(row.modelData.path, Files._paths)
@@ -1794,7 +1797,7 @@ AppWindow {
                                         onDoubleClicked: { Files.splitPath = scell.modelData.path; splitDir.reload(); }
                                     }
                                     KeyFocus {
-                                        name: scell.modelData.name + (win.folderTint(scell.modelData.path) !== "transparent" ? ", " + Files.folderColorOf(scell.modelData.path) : "")
+                                        name: scell.modelData.name + (win.folderTint(scell.modelData.path) !== "transparent" ? ", " + win.folderColorName(scell.modelData.path) : "")
                                         onActivated: { Files.splitPath = scell.modelData.path; splitDir.reload(); }
                                     }
                                 }
@@ -1927,14 +1930,20 @@ AppWindow {
         strong: true
         radius: Theme.px(12)
         width: Math.min(Theme.px(230), win.width - Theme.px(24))
-        height: menuCol.implicitHeight + 12
+        height: Math.min(menuCol.implicitHeight + 12, win.height - Theme.px(16))
         x: Math.min(Math.max(8, win.menuX), win.width - width - 8)
         y: Math.min(Math.max(8, win.menuY), win.height - height - 8)
+        // a long menu (folder colours included) scrolls inside the window
+        Flickable {
+            anchors.fill: parent
+            anchors.margins: 6
+            clip: true
+            contentHeight: menuCol.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
         Column {
             id: menuCol
-            x: 6
-            y: 6
-            width: parent.width - 12
+            width: parent.width
             Repeater {
                 model: win.menuItems()
                 delegate: Rectangle {
@@ -1978,6 +1987,7 @@ AppWindow {
                     }
                 }
             }
+        }
         }
     }
 

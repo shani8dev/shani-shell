@@ -78,18 +78,32 @@ PanelWindow {
                 font.pixelSize: Theme.type("small")
             }
             Item { implicitHeight: Theme.px(4) }
-            Repeater {
-                model: TvCast.renderers
-                ListRow {
-                    required property var modelData
-                    required property int index
-                    Layout.fillWidth: true
-                    icon: "video-display"
-                    title: modelData.name
-                    subtitle: modelData.model || Tr.t("TV on this network")
-                    Accessible.name: Tr.t("Play on %1").arg(modelData.name)
-                    selected: index === win.sel
-                    onClicked: TvCast.playOn(modelData.id)
+            // many TVs must not push the card past the screen: the list scrolls
+            Flickable {
+                Layout.fillWidth: true
+                implicitHeight: Math.min(devicesCol.implicitHeight, Theme.px(320))
+                contentHeight: devicesCol.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                ColumnLayout {
+                    id: devicesCol
+                    width: parent.width
+                    spacing: Theme.px(4)
+                    Repeater {
+                        model: TvCast.renderers
+                        ListRow {
+                            required property var modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            icon: "video-display"
+                            title: modelData.name
+                            subtitle: modelData.model || Tr.t("TV on this network")
+                            Accessible.name: Tr.t("Play on %1").arg(modelData.name)
+                            selected: index === win.sel
+                            onClicked: TvCast.playOn(modelData.id)
+                        }
+                    }
                 }
             }
             RowLayout {

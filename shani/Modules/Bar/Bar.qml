@@ -11,6 +11,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.SystemTray
 import Quickshell.Bluetooth
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Common
 import qs.Services
@@ -759,7 +760,7 @@ Variants {
                     visible: Privacy.micInUse
                     icon: "audio-input-microphone"
                     tint: Theme.amber
-                    onClicked: Ui.toggleControlCenter("audio")
+                    onClicked: Ui.toggleControlCenter()
                 }
                 Chip {
                     visible: Audio.screenShared
@@ -1029,17 +1030,24 @@ Variants {
             anchor.edges: Edges.Bottom
             anchor.gravity: Edges.Bottom
             implicitWidth: Theme.px(250)
-            implicitHeight: appMenuCol.implicitHeight + 12
+            implicitHeight: Math.min(appMenuCol.implicitHeight + 12, (bar.screen ? bar.screen.height : 800) - Theme.px(96))
             color: Theme.glassStrong
             readonly property var items: bar.inlineFlatten(bar.inlineMenu === bar.overflowMenuIndex
                 ? bar.overflowMenus
                 : (AppMenu.menus[bar.inlineMenu] ? AppMenu.menus[bar.inlineMenu].items : []), 0)
             MouseArea { anchors.fill: parent; onClicked: bar.inlineMenu = -1 }   // click outside the items closes
             KeyFocus { name: Tr.t("Close menu"); onActivated: bar.inlineMenu = -1 }
-            ColumnLayout {
-                id: appMenuCol
+            // a long app menu scrolls inside its popup instead of off-screen
+            Flickable {
                 anchors.fill: parent
                 anchors.margins: Theme.px(6)
+                clip: true
+                contentHeight: appMenuCol.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            ColumnLayout {
+                id: appMenuCol
+                width: parent.width
                 spacing: 1
                 Repeater {
                     model: appMenuPopup.items
@@ -1098,6 +1106,7 @@ Variants {
                         }
                     }
                 }
+            }
             }
         }
 
@@ -1174,13 +1183,19 @@ Variants {
             anchor.edges: Edges.Bottom
             anchor.gravity: Edges.Bottom
             implicitWidth: Theme.px(230)
-            implicitHeight: trayDrawerCol.implicitHeight + Theme.px(12)
+            implicitHeight: Math.min(trayDrawerCol.implicitHeight + Theme.px(12), (bar.screen ? bar.screen.height : 800) - Theme.px(96))
             color: Theme.glassStrong
             KeyFocus { name: Tr.t("Close tray icons"); onActivated: bar.trayOpen = false }
-            ColumnLayout {
-                id: trayDrawerCol
+            Flickable {
                 anchors.fill: parent
                 anchors.margins: Theme.px(6)
+                clip: true
+                contentHeight: trayDrawerCol.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            ColumnLayout {
+                id: trayDrawerCol
+                width: parent.width
                 spacing: 1
                 Repeater {
                     model: bar.trayOverflow
@@ -1214,6 +1229,7 @@ Variants {
                         }
                     }
                 }
+            }
             }
         }
 
