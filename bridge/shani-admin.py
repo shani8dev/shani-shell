@@ -314,7 +314,7 @@ def user_group(req: dict) -> dict:
     try:
         grp.getgrnam(group)
     except KeyError:
-        raise Refused(f"{group} does not exist on this system")
+        raise Refused(f"{group} does not exist on this system") from None
     if req.get("member"):
         run(["gpasswd", "-a", p.pw_name, group])
     else:
@@ -714,7 +714,7 @@ def _remote_access_content(req: dict) -> str:
     try:
         mat = int(req.get("maxAuthTries", 6))
     except Exception:
-        raise Refused("MaxAuthTries must be an integer")
+        raise Refused("MaxAuthTries must be an integer") from None
     if mat < 1 or mat > 10:
         raise Refused("MaxAuthTries out of range 1-10")
     vals["MaxAuthTries"] = str(mat)
@@ -816,7 +816,7 @@ def pwquality_set(req: dict) -> dict:
             try:
                 iv = int(v)
             except Exception:
-                raise Refused(f"{k} must be an integer")
+                raise Refused(f"{k} must be an integer") from None
             if iv < -128 or iv > 128:
                 raise Refused(f"{k} out of range")
             clean[k] = str(iv)
@@ -877,7 +877,7 @@ def faillock_set(req: dict) -> dict:
             try:
                 iv = int(v)
             except Exception:
-                raise Refused(f"{k} must be an integer")
+                raise Refused(f"{k} must be an integer") from None
             lo, hi = spec
             if iv < lo or iv > hi:
                 raise Refused(f"{k} out of range {lo}-{hi}")
@@ -953,7 +953,7 @@ def hosts_set(req: dict) -> dict:
         try:
             ipaddress.ip_address(parts[0])
         except Exception:
-            raise Refused(f"line {i}: expected IP address")
+            raise Refused(f"line {i}: expected IP address") from None
         if len(parts) < 2:
             raise Refused(f"line {i}: expected at least one hostname")
     try:
@@ -1487,7 +1487,7 @@ def sysctl_set(req: dict) -> dict:
         try:
             iv = int(v)
         except Exception:
-            raise Refused(f"{k} must be integer")
+            raise Refused(f"{k} must be integer") from None
         lo, hi = SYSCTL_KEYS[k]
         if iv < lo or iv > hi:
             raise Refused(f"{k} out of range {lo}-{hi}")
@@ -1670,7 +1670,7 @@ def login_defs_set(req: dict) -> dict:
         try:
             iv = int(v)
         except Exception:
-            raise Refused(f"{k} must be an integer")
+            raise Refused(f"{k} must be an integer") from None
         lo, hi = LOGIN_DEFS_KEYS[k]
         if iv < lo or iv > hi:
             raise Refused(f"{k} out of range {lo}-{hi}")
@@ -1678,7 +1678,7 @@ def login_defs_set(req: dict) -> dict:
     try:
         lines = LOGIN_DEFS.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError as e:
-        raise Refused(f"cannot read login.defs: {e}")
+        raise Refused(f"cannot read login.defs: {e}") from e
     seen = set()
     out = []
     for line in lines:
@@ -1900,7 +1900,7 @@ def audit_profile_set(req: dict) -> dict:
         except FileNotFoundError:
             pass
         except OSError as e:
-            raise Refused(f"could not remove audit rules: {e}")
+            raise Refused(f"could not remove audit rules: {e}") from e
         _audit_reload(name)
         return audit_profile_get(req)
     src = _audit_profile_path(name)
@@ -1912,7 +1912,7 @@ def audit_profile_set(req: dict) -> dict:
         AUDIT_RULES_FILE.write_text(content, encoding="utf-8")
         os.chmod(AUDIT_RULES_FILE, 0o640)
     except OSError as e:
-        raise Refused(f"could not write audit rules: {e}")
+        raise Refused(f"could not write audit rules: {e}") from e
     _audit_reload(name)
     return audit_profile_get(req)
 
@@ -2004,7 +2004,7 @@ def logind_set(req: dict) -> dict:
             try:
                 iv = int(v)
             except Exception:
-                raise Refused(f"{k} must be integer")
+                raise Refused(f"{k} must be integer") from None
             lo, hi = LOGIND_INT_KEYS[k]
             if iv < lo or iv > hi:
                 raise Refused(f"{k} out of range")
@@ -2140,7 +2140,7 @@ def sleep_set(req: dict) -> dict:
             try:
                 iv = int(v)
             except Exception:
-                raise Refused(f"{k} must be integer")
+                raise Refused(f"{k} must be integer") from None
             lo, hi = SLEEP_INT_KEYS[k]
             if iv < lo or iv > hi:
                 raise Refused(f"{k} out of range")
