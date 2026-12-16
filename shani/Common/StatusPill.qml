@@ -1,7 +1,6 @@
 // Small rounded status label with an optional dot, tone: ok | warn | error | accent | neutral.
 // Ported from Ananta UI (ananta-os/apps/ui/StatusPill.qml) onto the shell's palette.
 import QtQuick
-import QtQuick.Layouts
 import qs.Common
 
 Rectangle {

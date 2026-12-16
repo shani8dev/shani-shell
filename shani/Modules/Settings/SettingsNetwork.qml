@@ -7,7 +7,6 @@ import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
 import QtQuick
-import QtQuick.Dialogs
 import QtQuick.Layouts
 import qs.Common
 import qs.Services

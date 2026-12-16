@@ -18,7 +18,6 @@
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
-import QtQuick.Layouts
 import qs.Common
 import qs.Services
 

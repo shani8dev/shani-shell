@@ -165,7 +165,7 @@ FloatingWindow {
                     Layout.preferredHeight: Theme.px(20)
                     sourceSize: Qt.size(40, 40)
                     source: win.entry && win.entry.icon ? Quickshell.iconPath(win.entry.icon, true) : ""
-                    visible: source != ""
+                    visible: String(source) !== ""
                 }
                 Text {
                     Layout.fillWidth: true
