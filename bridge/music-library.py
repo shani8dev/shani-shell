@@ -243,7 +243,7 @@ def scan(root: Path) -> dict:
         else:
             todo.append((f, key))
     with ThreadPoolExecutor(max_workers=min(8, (os.cpu_count() or 2))) as pool:
-        for (f, key), info in zip(todo, pool.map(lambda fk: probe(fk[0]), todo)):
+        for (f, key), info in zip(todo, pool.map(lambda fk: probe(fk[0]), todo), strict=False):
             keyed[str(f)] = dict(info, key=key)
     # covers: one per album folder
     covers = {}
@@ -354,7 +354,7 @@ def scan_videos(root: Path) -> dict:
                 todo.append((f, key, st.st_mtime))
     with ThreadPoolExecutor(max_workers=min(4, (os.cpu_count() or 2))) as pool:
         for (f, key, mtime), info in zip(
-            todo, pool.map(lambda t: video_info(t[0]), todo)
+            todo, pool.map(lambda t: video_info(t[0]), todo), strict=False
         ):
             found[str(f)] = dict(info, key=key, time=int(mtime))
     store_write(store, found)

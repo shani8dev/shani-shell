@@ -27,7 +27,6 @@ from __future__ import annotations
 import json
 import re
 import os
-import socket
 import socketserver
 import sys
 import threading

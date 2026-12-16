@@ -1869,7 +1869,7 @@ def batch_rename(pattern, paths):
         t = os.path.join(os.path.dirname(a), f".shani-rename-{os.getpid()}-{k}")
         os.rename(a, t)
         temps.append(t)
-    for t, (_, b) in zip(temps, plan):
+    for t, (_, b) in zip(temps, plan, strict=False):
         os.rename(t, b)
     return {"pairs": [[a, b] for a, b in plan if a != b]}
 

@@ -22,7 +22,7 @@ import sys
 import threading
 import time
 import uuid
-from urllib.parse import quote, unquote
+from urllib.parse import quote
 
 import gi
 

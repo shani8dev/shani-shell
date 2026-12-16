@@ -13,7 +13,6 @@ Uses age when present, else gpg symmetric (AES256). Standard library only.
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 from pathlib import Path

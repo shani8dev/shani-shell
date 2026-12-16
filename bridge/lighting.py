@@ -50,7 +50,7 @@ def lights() -> list[dict]:
             continue
         try:
             top = int(_read(d / "max_brightness") or 255)
-            chan = {c: int(v) for c, v in zip(index, values)}
+            chan = {c: int(v) for c, v in zip(index, values, strict=False)}
             level = int(_read(d / "brightness") or 0)
         except ValueError:
             continue
