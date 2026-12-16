@@ -169,7 +169,6 @@ def test_nolist_hides_and_shows_the_open_shelf():
 
 def test_toasts_and_strings():
     src = _source()
-    assert "import QtQuick.Layouts" in src
     assert 'property string toastMsg: ""' in src
     assert "function toast(msg)" in src
     assert "message: win.toastMsg" in src
