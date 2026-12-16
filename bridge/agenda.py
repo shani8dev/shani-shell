@@ -418,7 +418,7 @@ def _ical_text(payload: dict) -> str:
         lines.append(
             f"ORGANIZER{org}:mailto:{addr}"
             if addr
-            else f"ORGANIZER:mailto:shani@localhost"
+            else "ORGANIZER:mailto:shani@localhost"
         )
         for a in attendees:
             esc = _ical_escape(a)

@@ -1039,7 +1039,7 @@ def sudoers_rows_get(_req: dict) -> dict:
     path = str(SUDOERS_DROPIN)
     try:
         text = SUDOERS_DROPIN.read_text(encoding="utf-8", errors="replace")
-    except OSError as e:
+    except OSError:
         return {
             "rows": [],
             "other": [],
