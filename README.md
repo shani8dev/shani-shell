@@ -256,6 +256,12 @@ The Tour app shows every shortcut.
   see [shani-repo](https://github.com/shani8dev/shani-repo)), then `pacman -S shani-shell shani-desktop-niri`. Chronoa (`shani-chronoa`) is optional: the desktop works without it, and the bar shows it offline.
 - **Without installing anything:** `sh dev/check.sh demo` records every clip above in a container, and
   `sh dev/check.sh render=shell` draws every surface to a picture.
+- **On other desktops:** the shell needs a Wayland compositor with layer-shell.
+  On niri everything works, including window management. On GNOME, KDE, sway,
+  Hyprland or COSMIC the bar, launcher and the shell's own apps run, but
+  window/workspace features (which read niri's IPC) stay inert. X11 sessions
+  (XFCE, MATE, LXDE) cannot host it. The greeter and first-boot setup are
+  greetd-only; other sessions log in through their own display manager.
 
 <details>
 <summary><b>Every surface, in one table</b></summary>

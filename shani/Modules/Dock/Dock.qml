@@ -63,11 +63,11 @@ PanelWindow {
     // the first time a smart dock steps aside, say where it went - once
     onShownChanged: {
         Hiding.setDockShown(output, shown);
-        if (!shown && !phone && mode === "smart" && Settings.loaded && !Settings.data.dockHintSeen && modelData === Quickshell.screens[0])
+        if (!shown && !phone && (mode === "smart" || mode === "hide") && Settings.loaded && !Settings.data.dockHintSeen && modelData === Quickshell.screens[0])
             showHint();
     }
     function showHint() {
-        Settings.data.dockHintSeen = true;     // (a floating window over it: the first time it steps aside)
+        Settings.data.dockHintSeen = true;     // (the first time it steps aside, or starts hidden)
         hintTimer.restart();
     }
     Timer { id: hintTimer; interval: 8000 }
