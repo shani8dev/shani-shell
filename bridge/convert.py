@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Optional
 
 FFMPEG = os.environ.get("SHANI_FFMPEG", "ffmpeg")
 FFPROBE = os.environ.get("SHANI_FFPROBE", "ffprobe")

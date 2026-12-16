@@ -454,7 +454,7 @@ def write_event(action: str, payload: dict) -> dict:
     editor owns (start/end, summary, location and, when supplied,
     description, repeat, alarm and timezone) and keeps the rest of the
     VEVENT, by UID. Raises RuntimeError without EDS."""
-    _, _, ICalGLib = bindings()
+    ECal, _, ICalGLib = bindings()
     client = _pick_client(payload)
     if action == "add":
         text = _ical_text(payload)
