@@ -782,7 +782,7 @@ AppWindow {
                         spacing: Theme.px(8)
                         Icon { name: "text-x-generic"; size: Theme.px(18); color: Theme.dim }
                         Text { text: modelData.name; color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.type("body"); elide: Text.ElideRight; Layout.fillWidth: true }
-                        Text { text: modelData.fingerprint.split(" ").pop() || ""; color: Theme.faint; font.family: Theme.mono; font.pixelSize: Theme.type("caption"); elide: Text.ElideRight; Layout.preferredWidth: 100; horizontalAlignment: Text.AlignRight }
+                        Text { text: modelData.fingerprint.split(" ").pop() || ""; color: Theme.faint; font.family: Theme.mono; font.pixelSize: Theme.type("caption"); elide: Text.ElideRight; Layout.preferredWidth: Theme.px(100); horizontalAlignment: Text.AlignRight }
                         IconButton { icon: "edit-copy"; size: Theme.px(26); tip: Tr.t("Copy path"); onClicked: Quickshell.execDetached(["sh", "-c", 'printf %s "$1" | wl-copy', "sh", modelData.path]) }
                     }
                     MouseArea { id: rowArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }

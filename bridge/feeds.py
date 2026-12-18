@@ -188,8 +188,10 @@ def parse_feed(data, url):
         for name in ("pubDate", "published", "updated", "date"):
             el = it.find(name)
             if el is None:
-                el = it.find(ATOM + name) or it.find(DC + "date")
-            if el is not None and el.text:
+                el = it.find(ATOM + name)
+                if el is None:
+                    el = it.find(DC + "date")
+            if el is not None and getattr(el, "text", None):
                 published = parse_date(el.text)
                 if published:
                     break

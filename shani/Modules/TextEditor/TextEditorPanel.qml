@@ -1183,7 +1183,7 @@ AppWindow {
                             Rectangle {
                                 x: 2
                                 y: 8 + modelData * (edit.font.pixelSize * 1.6) - flick.contentY
-                                width: 4; height: 4; radius: 2
+                                width: Theme.px(4); height: Theme.px(4); radius: 2
                                 color: Theme.accent
                                 visible: y > 0 && y < gutter.height
                             }

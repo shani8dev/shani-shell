@@ -44,7 +44,7 @@ PanelWindow {
         color: "transparent"
         border.width: 3
         border.color: Theme.accent
-        Rectangle { anchors.centerIn: parent; width: 6; height: 6; radius: 3; color: Theme.accent }
+        Rectangle { anchors.centerIn: parent; width: Theme.px(6); height: Theme.px(6); radius: Theme.px(3); color: Theme.accent }
     }
     TapHandler {
         acceptedDevices: Calibrate.kind === "tablet" ? PointerDevice.Stylus : PointerDevice.TouchScreen

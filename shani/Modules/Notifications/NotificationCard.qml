@@ -480,7 +480,7 @@ Glass {
     // Placed below the body, above the popup's time-left line.
     Rectangle {
         visible: notification && notification.progress >= 0 && notification.progress <= 1 && !hideContent
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.px(12); rightMargin: Theme.px(12); bottomMargin: 8 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.px(12); rightMargin: Theme.px(12); bottomMargin: Theme.px(8) }
         height: Theme.px(4)
         radius: 2
         color: Theme.alpha(Theme.accent, 0.2)

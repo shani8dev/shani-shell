@@ -264,7 +264,7 @@ PanelWindow {
                                         color: Theme.hover
                                         Text {
                                             id: customLabel
-                                            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                                            anchors { left: parent.left; leftMargin: Theme.px(8); verticalCenter: parent.verticalCenter }
                                             text: modelData.name
                                             color: Theme.text
                                             font.family: Theme.font

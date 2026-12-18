@@ -84,7 +84,7 @@ AppWindow {
                     Accessible.name: Tr.t("Showing last known weather") + " " + Weather.updatedText
                     ColumnLayout {
                         id: staleCol
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(10) }
                         spacing: Theme.px(2)
                         Text {
                             Layout.fillWidth: true
@@ -120,7 +120,7 @@ AppWindow {
                         Accessible.role: Accessible.ListItem
                         Accessible.name: modelData.label + ", " + modelData.detail
                         RowLayout {
-                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(10) }
                             spacing: Theme.px(8)
                             Icon { name: modelData.icon; size: Theme.px(22); color: Theme.amber }
                             ColumnLayout {
@@ -198,7 +198,7 @@ AppWindow {
                     border.color: Theme.border
                     ColumnLayout {
                         id: locCol
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(10) }
                         spacing: Theme.px(6)
                         RowLayout {
                             Layout.fillWidth: true
@@ -361,7 +361,7 @@ AppWindow {
                     Accessible.name: Tr.t("Temperature and rain, next 24 hours") + " " + win.graphRange
                     ColumnLayout {
                         id: graphCol
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(8) }
                         spacing: 2
                         RowLayout {
                             Layout.fillWidth: true
@@ -511,7 +511,7 @@ AppWindow {
                             Accessible.name: modelData.day + " " + Tr.t("details")
                             ColumnLayout {
                                 id: detCol
-                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(8) }
                                 spacing: 2
                                 Text { Layout.fillWidth: true; text: Tr.t("Chance of rain") + " " + Math.round(modelData.rain) + "%"; color: Theme.dim; font.family: Theme.font; font.pixelSize: Theme.type("small") }
                                 Text { Layout.fillWidth: true; text: Tr.t("Max wind") + " " + Weather.windValue(modelData.wind) + " " + Weather.windUnit; color: Theme.dim; font.family: Theme.font; font.pixelSize: Theme.type("small") }

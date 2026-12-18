@@ -739,7 +739,7 @@ AppWindow {
                         onClicked: Mail.remove(Mail.openUid)
                     }
                 }
-                Item { Layout.preferredHeight: 20 }
+                Item { Layout.preferredHeight: Theme.px(20) }
             }
         }
     }
@@ -760,7 +760,7 @@ AppWindow {
 
         ColumnLayout {
             id: col
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 20 }
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(20) }
             spacing: Theme.px(8)
 
             Text { text: Tr.t("New message"); color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.type("heading"); font.weight: Font.DemiBold }

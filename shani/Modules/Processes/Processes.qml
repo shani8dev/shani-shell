@@ -382,7 +382,7 @@ AppWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                             Rectangle {
-                                width: Theme.px(120); height: Theme.px(6); radius: 3
+                                width: Theme.px(120); height: Theme.px(6); radius: Theme.px(3)
                                 color: Theme.pressed
                                 anchors.verticalCenter: parent.verticalCenter
                                 Rectangle {

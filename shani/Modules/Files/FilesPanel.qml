@@ -1937,7 +1937,7 @@ AppWindow {
         // a long menu (folder colours included) scrolls inside the window
         Flickable {
             anchors.fill: parent
-            anchors.margins: 6
+            anchors.margins: Theme.px(6)
             clip: true
             contentHeight: menuCol.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
@@ -2006,7 +2006,7 @@ AppWindow {
         y: Math.min(Math.max(8, win.crumbMenuY + Theme.px(16)), win.height - height - 8)
         Flickable {
             anchors.fill: parent
-            anchors.margins: 6
+            anchors.margins: Theme.px(6)
             clip: true
             contentHeight: crumbCol.implicitHeight
             Column {

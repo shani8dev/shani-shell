@@ -544,7 +544,7 @@ AppWindow {
                             onClicked: Qt.openUrlExternally(Feeds.articleEnclosure)
                         }
                     }
-                    Item { Layout.preferredHeight: 20 }
+                    Item { Layout.preferredHeight: Theme.px(20) }
                 }
             }
         }

@@ -648,7 +648,7 @@ PanelWindow {
                     // many windows/actions: the menu scrolls, capped
                     Flickable {
                         anchors.fill: parent
-                        anchors.margins: 6
+                        anchors.margins: Theme.px(6)
                         clip: true
                         contentHeight: menuCol.implicitHeight
                         boundsBehavior: Flickable.StopAtBounds
