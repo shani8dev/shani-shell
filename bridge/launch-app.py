@@ -211,6 +211,17 @@ def main(argv: list[str]) -> int:
         ctx.setenv(k, v)
     uris = [Gio.File.new_for_commandline_arg(f).get_uri() for f in files]
 
+    # GLib hands the app our stdin, stdout and stderr: the shell's pipes. The
+    # shell closes them once this exits, and the app's next line of output then
+    # killed it (SIGPIPE) - a click on the dock opened nothing (measured with a
+    # real click, dev/shell-parts/pointer.sh). The app gets /dev/null, as the
+    # command-line branch below always gave it; the result still goes to the shell.
+    out = os.fdopen(os.dup(1), "w")
+    null = os.open(os.devnull, os.O_RDWR)
+    for fd in (0, 1, 2):
+        os.dup2(null, fd)
+    os.close(null)
+
     try:
         if info.get_boolean("Terminal") or extra_args:
             # the command line ourselves: a terminal around it, or the person's own arguments
@@ -238,9 +249,9 @@ def main(argv: list[str]) -> int:
             info.launch_uris(uris, ctx)
             how_launched = "glib"
     except (GLib.Error, OSError) as e:
-        print(json.dumps({"ok": False, "error": str(e)}))
+        print(json.dumps({"ok": False, "error": str(e)}), file=out, flush=True)
         return 1
-    print(json.dumps({"ok": True, "gpu": how, "env": env, "how": how_launched}))
+    print(json.dumps({"ok": True, "gpu": how, "env": env, "how": how_launched}), file=out, flush=True)
     return 0
 
 

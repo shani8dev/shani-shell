@@ -33,14 +33,39 @@ Scope {
             WlrLayershell.namespace: "shani-left-rail"
             WlrLayershell.layer: WlrLayer.Top
             exclusionMode: ExclusionMode.Normal
-            // stepped aside for a maximized window (Services/Hiding), as the
-            // bar and dock do: the window gets the edge back
-            readonly property bool dodged: Hiding.maximized(modelData.name)
-            exclusiveZone: dodged ? 0 : implicitWidth
+            // It keeps its strip, so a tiled or maximized window never reaches it
+            // and is no reason to go (it once vanished for every maximized window).
+            // Smart as the dock is (Services/Hiding): it slides aside only while
+            // a floating window is over its card, and the pointer resting at the
+            // left edge brings it back.
+            // a window maximized to the edges reaches the left edge: the rail gives
+            // it that edge (and comes back over the window when the pointer asks)
+            exclusiveZone: filled ? 0 : implicitWidth
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            visible: Settings.data.leftRail && !Lock.locked && FormFactor.hasRail(modelData.name) && !dodged
+            visible: Settings.data.leftRail && !Lock.locked && FormFactor.hasRail(modelData.name)
+            // in the screen's coordinates: the rail's strip plus a hair, and its card's
+            // span (the surface sits between the bar's and the dock's space, centred
+            // near enough for "is that window beside the card")
+            readonly property real offsetY: ((modelData ? modelData.height : height) - height) / 2
+            readonly property bool covered: Hiding.coveredLeft(modelData.name, implicitWidth + Theme.px(4), offsetY + card.y, offsetY + card.y + card.height)
+            property bool revealed: false
+            readonly property bool shown: !(covered || filled) || Hiding.urgent || Niri.overviewOpen || (revealed && hover.hovered)
+            onShownChanged: Hiding.setRailShown(modelData.name, shown)
+            Component.onCompleted: { Hiding.setRailShown(modelData.name, shown); Hiding.setRailWidth(modelData.name, visible ? implicitWidth : 0); }
+            onVisibleChanged: Hiding.setRailWidth(modelData.name, visible ? implicitWidth : 0)
+            onImplicitWidthChanged: Hiding.setRailWidth(modelData.name, visible ? implicitWidth : 0)
+            // the strip it reserves when shown is what filled() measures against, so
+            // hiding (its zone going to 0) does not change the answer and bring it back
+            readonly property bool filled: Hiding.filled(modelData.name)
+            HoverHandler { id: hover; onHoveredChanged: if (!hovered) rail.revealed = false }
+            // hidden, only the edge strip takes input: any hover then is the pointer at the edge
+            Timer { interval: 150; running: hover.hovered && !rail.shown && !rail.revealed; onTriggered: rail.revealed = true }
+            Item {
+                id: edge
+                x: 0; y: card.y; width: Theme.px(4); height: card.height
+            }
             // only the card takes the pointer; the strip around it is wallpaper
-            mask: Region { item: card }
+            mask: Region { item: rail.shown ? card : edge }
 
             readonly property var workspaces: Niri.workspacesOn(modelData.name)
             readonly property var spaces: workspaces.filter(w => w.is_active || w.is_focused || Niri.windowsOn(w).length > 0)
@@ -49,7 +74,8 @@ Scope {
 
             Rectangle {
                 id: card
-                anchors { left: parent.left; leftMargin: Theme.px(6); verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: rail.shown ? Theme.px(6) : -width - Theme.px(6); verticalCenter: parent.verticalCenter }
+                Behavior on anchors.leftMargin { NumberAnimation { duration: Theme.mot(180); easing.type: Easing.OutCubic } }
                 width: parent.width - Theme.px(12)
                 height: Math.min(column.implicitHeight + Theme.px(12), rail.height - Theme.px(24))
                 radius: Theme.radiusLarge
@@ -161,8 +187,105 @@ Scope {
                                 font.pixelSize: Theme.type("body")
                                 font.weight: cell.active ? Font.DemiBold : Font.Normal
                             }
+                            // what the workspace looks like (Services/WorkspaceShots): its last
+                            // picture, with its first app's icon on it; the icons alone until
+                            // a picture exists
+                            readonly property string shot: cell.plus || cell.wins.length === 0 ? "" : WorkspaceShots.shotOf(cell.ws)
+                            Rectangle {
+                                id: thumb
+                                visible: cell.shot !== ""
+                                anchors.centerIn: parent
+                                width: parent.width
+                                height: Math.round(width * 9 / 16)
+                                radius: Theme.px(3)
+                                color: Theme.bg
+                                border.width: cell.active ? 2 : 1
+                                border.color: cell.active ? Theme.accent : Theme.stroke
+                                clip: true
+                                Image {
+                                    anchors { fill: parent; margins: parent.border.width }
+                                    source: cell.shot
+                                    fillMode: Image.PreserveAspectCrop
+                                    cache: false
+                                    asynchronous: true
+                                    smooth: true
+                                    sourceSize: Qt.size(96, 54)
+                                }
+                            }
+                            AppIcon {
+                                visible: cell.shot !== ""
+                                readonly property var first: cell.wins.length ? cell.wins[0] : null
+                                readonly property var entry: first ? rail.entryOf(first.app_id || "") : null
+                                anchors { right: parent.right; bottom: parent.bottom; rightMargin: -Theme.px(3); bottomMargin: -Theme.px(1) }
+                                implicitSize: Math.round(cell.width * 0.42)
+                                icon: entry ? entry.icon : (first ? first.app_id || "" : "")
+                                name: entry ? entry.name : (first ? first.app_id || "" : "")
+                            }
+                            // a bigger look on hover, beside the rail, with the windows named
+                            Timer { id: peekWait; interval: 450; running: area.containsMouse && !cell.plus && cell.wins.length > 0 }
+                            LazyLoader {
+                                active: area.containsMouse && !peekWait.running && !cell.plus && cell.wins.length > 0
+                                PopupWindow {
+                                    visible: true
+                                    anchor.item: cell
+                                    anchor.rect.x: cell.width + Theme.px(14)
+                                    anchor.rect.y: cell.height / 2
+                                    anchor.edges: Edges.Left
+                                    anchor.gravity: Edges.Right
+                                    implicitWidth: peek.implicitWidth + Theme.px(16)
+                                    implicitHeight: peek.implicitHeight + Theme.px(16)
+                                    color: "transparent"
+                                    Glass {
+                                        anchors.fill: parent
+                                        strong: true
+                                        ColumnLayout {
+                                            id: peek
+                                            anchors { fill: parent; margins: Theme.px(8) }
+                                            spacing: Theme.px(6)
+                                            Image {
+                                                visible: cell.shot !== ""
+                                                Layout.preferredWidth: Theme.px(256)
+                                                Layout.preferredHeight: Theme.px(144)
+                                                source: cell.shot
+                                                fillMode: Image.PreserveAspectFit
+                                                cache: false
+                                                sourceSize: Qt.size(384, 216)
+                                            }
+                                            Repeater {
+                                                model: cell.wins.slice(0, 6)
+                                                RowLayout {
+                                                    required property var modelData
+                                                    readonly property var entry: rail.entryOf(modelData.app_id || "")
+                                                    Layout.maximumWidth: Theme.px(256)
+                                                    spacing: Theme.px(6)
+                                                    AppIcon {
+                                                        implicitSize: Theme.px(18)
+                                                        icon: parent.entry ? parent.entry.icon : (parent.modelData.app_id || "")
+                                                        name: parent.entry ? parent.entry.name : (parent.modelData.app_id || "")
+                                                    }
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        text: parent.modelData.title || (parent.entry ? parent.entry.name : parent.modelData.app_id) || ""
+                                                        elide: Text.ElideRight
+                                                        color: Theme.text
+                                                        font.family: Theme.font
+                                                        font.pixelSize: Theme.type("small")
+                                                    }
+                                                }
+                                            }
+                                            Text {
+                                                visible: cell.wins.length > 6
+                                                text: Tr.t("and %1 more", cell.wins.length - 6)
+                                                color: Theme.dim
+                                                font.family: Theme.font
+                                                font.pixelSize: Theme.type("small")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             Grid {
-                                visible: !cell.plus && cell.wins.length > 0
+                                visible: !cell.plus && cell.wins.length > 0 && cell.shot === ""
                                 anchors.centerIn: parent
                                 columns: cell.wins.length === 1 ? 1 : 2
                                 spacing: Theme.px(2)

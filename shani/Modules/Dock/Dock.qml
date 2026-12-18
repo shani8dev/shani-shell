@@ -40,7 +40,11 @@ PanelWindow {
     readonly property string mode: Settings.data.dockVisibility
     // always and smart keep their space (windows never tile under the dock); hide gives the windows the whole height
     exclusionMode: phone || mode === "hide" || !shown ? ExclusionMode.Ignore : ExclusionMode.Normal
-    exclusiveZone: phone || mode === "hide" || !shown ? 0 : base + 32 + barLift
+    // a window maximized to the edges reaches the bottom edge: the dock gives it
+    // that edge, and when the pointer brings it back it comes over the window
+    // without the window being pushed up and down
+    exclusiveZone: phone || mode === "hide" || !shown || filled ? 0 : base + 32 + barLift
+    readonly property bool filled: !phone && Hiding.filled(output)
     WlrLayershell.namespace: "shani-dock"
     WlrLayershell.layer: WlrLayer.Top
     // the keyboard reaches the dock on request (Ui.dockFocus: IPC focusDock, a controller):
@@ -49,8 +53,8 @@ PanelWindow {
     BackgroundEffect.blurRegion: Settings.blurWanted && shown ? dockRegion : null
     Region { id: dockRegion; item: dock; radius: dock.radius }
 
-    readonly property bool covered: mode === "smart" && Hiding.covered(output, "bottom", base + 32 + 2 + barLift, screen ? screen.height : 1080,
-        ((screen ? screen.width : 1920) - dock.width) / 2, ((screen ? screen.width : 1920) + dock.width) / 2)
+    readonly property bool covered: mode === "smart" && (filled || Hiding.covered(output, "bottom", base + 32 + 2 + barLift, screen ? screen.height : 1080,
+        ((screen ? screen.width : 1920) - dock.width) / 2, ((screen ? screen.width : 1920) + dock.width) / 2))
     readonly property bool phoneHasWindow: phone && Niri.windowsOn(allSpaces.find(w => w.is_active)).length > 0
     readonly property bool shown: menuFor >= 0 || dragging || Ui.dockFocus || (revealed && hover.hovered)
         || Niri.overviewOpen || (phone ? !phoneHasWindow && !Osk.shown : mode === "always" || (mode === "smart" && (!covered || Hiding.urgent)))
@@ -59,6 +63,8 @@ PanelWindow {
     // had its rounded ends cut off square)
     readonly property bool baseFits: dock.width <= width
     onBaseFitsChanged: Hiding.setDockFits(output, baseFits)
+    readonly property var info: ({ base: Math.round(base), wanted: wanted, overflow: overflow, first: firstApp, cap: overflow ? appsCap : appCount, count: appCount })
+    onInfoChanged: Hiding.setDockInfo(output, info)
     property bool dragging: false        // a file carried to the bottom edge brings the dock up to drop on
     // the first time a smart dock steps aside, say where it went - once
     onShownChanged: {
@@ -75,8 +81,12 @@ PanelWindow {
     // rests against the bottom edge a moment, not as it passes on its way to a
     // window's bottom edge or a scrollbar
     property bool revealed: false
-    Connections { target: hover; function onHoveredChanged() { if (!hover.hovered) win.revealed = false; } }
-    Timer { interval: 150; running: edgeHover.hovered && !win.revealed; onTriggered: win.revealed = true }
+    Connections { target: hover; function onHoveredChanged() { if (!hover.hovered) { win.revealed = false; Qt.callLater(win.refit); } } }
+    // Hidden, the dock takes input only on its edge strip (mask: edge), so any
+    // hover on it then is the pointer at the edge. The strip's own HoverHandler
+    // never saw it: the dock's items above it took the hover (measured with
+    // dev/vpointer.py - the dock never came back for the pointer).
+    Timer { interval: 150; running: hover.hovered && !win.shown && !win.revealed; onTriggered: win.revealed = true }
     property int menuFor: -1            // the cell whose right-click menu is open
     property string menuAppId: ""       // the app the open menu belongs to (survives reorder)
     property Item menuAnchor: null      // tile focus to restore when the menu closes
@@ -149,8 +159,96 @@ PanelWindow {
     // parabolic zoom: a subtle lift, not a magnifier, sized by Settings.dockZoom
     // (0 = flat; 0.12 by default like Latte's restrained setting) over base
     // (48 px by default, Settings.dockIconSize), falling off over about one icon
-    readonly property real base: Settings.data.dockIconSize
-    readonly property real peak: Math.round(base * (1 + (Settings.data.dockZoom || 0)))
+    // Too many apps for the screen: every icon shrinks evenly until the dock
+    // fits (as macOS does), down to `floor`; past that the apps scroll
+    // (appsView). Everything in the row scales with base, so the row's width
+    // per pixel of icon (`perPx`) says the size that fits - measured, then
+    // set, never bound to the row's own width (that would be a binding loop).
+    readonly property real wanted: Settings.data.dockIconSize
+    readonly property real floor: Math.min(wanted, Theme.px(28))
+    property real fitBase: wanted
+    readonly property real base: phone ? wanted : Math.max(floor, Math.min(wanted, fitBase))
+    readonly property bool crowded: base < wanted - 0.5
+    // past the floor: a window of the apps, moved by the wheel or the arrow
+    // tiles at its ends; the dock's own tiles (the views, Shelf, Trash) stay
+    property int firstApp: 0
+    property int appsCap: 100000
+    readonly property int appCount: phone ? 0 : items.length
+    readonly property bool overflow: !phone && appCount > appsCap
+    readonly property int hiddenBefore: overflow ? firstApp : 0
+    readonly property int hiddenAfter: overflow ? Math.max(0, appCount - firstApp - appsCap) : 0
+    // the wheel in whole notches: a touchpad's two-finger scroll sends many small
+    // steps, which one app each would race through the dock
+    property real wheelAcc: 0
+    function wheelApps(e) {
+        const d = Math.abs(e.angleDelta.y) >= Math.abs(e.angleDelta.x) ? e.angleDelta.y : e.angleDelta.x;
+        wheelAcc += d;
+        while (Math.abs(wheelAcc) >= 120) {
+            scrollApps(wheelAcc < 0 ? 1 : -1);
+            wheelAcc += wheelAcc < 0 ? 120 : -120;
+        }
+    }
+    function scrollApps(by) {
+        if (!overflow)
+            return;
+        firstApp = Math.max(0, Math.min(appCount - appsCap, firstApp + by));
+    }
+    function revealApp(i) {
+        if (!overflow || i < 0)
+            return;
+        if (i < firstApp)
+            firstApp = i;
+        else if (i >= firstApp + appsCap)
+            firstApp = i - appsCap + 1;
+    }
+    onAppCountChanged: { firstApp = Math.max(0, Math.min(firstApp, appCount - appsCap)); Qt.callLater(refit); }
+    // an app brought forward from elsewhere (Alt+Tab, the launcher) comes into view
+    Connections {
+        target: Niri
+        function onFocusedWindowIdChanged() {
+            win.revealApp(win.items.findIndex(x => x.windows.some(w => w.id === Niri.focusedWindowId)));
+        }
+    }
+    function refit() {
+        // not while the pointer is on the dock: magnified icons change sizes under
+        // it, and macOS keeps its dock's size while you are on it too
+        if (phone || base <= 0 || hover.hovered)
+            return;
+        // counted, not measured: the dock's own tiles (each a fixed multiple of
+        // base) plus every app at rest size. Reading the live row gave nonsense
+        // while it re-laid itself out after a scroll (it once fitted 1 app).
+        let own = 0, n = 0;
+        for (const c of row.children) {
+            if (!c.visible || c.isAppCell || c.isScroll || c.width <= 0)
+                continue;
+            own += c.width;
+            n++;
+        }
+        const gap = row.spacing / base;                            // spacing per pixel of icon
+        const ownPx = own / base;
+        const room = width - Theme.px(48);
+        // the whole row per pixel of icon, plus the half icon of base round it
+        const perPx = ownPx + appCount + (n + appCount - 1) * gap + 0.5;
+        const fit = Math.floor(room / perPx);
+        if (Math.abs(fit - fitBase) >= 1)
+            fitBase = fit;
+        // once scrolling, it stops only with clear room (no flipping at the edge)
+        if (fit >= floor + (overflow ? 2 : 0)) {
+            appsCap = 100000;
+            return;
+        }
+        // at the floor: as many apps as fit beside the dock's own tiles and the two arrows
+        const cap = Math.max(1, Math.floor((room / floor - ownPx - (n + 1) * gap - 2 * (0.6 + gap) - 0.5) / (1 + gap)));
+        if (cap !== appsCap)
+            appsCap = cap;
+        firstApp = Math.max(0, Math.min(firstApp, appCount - appsCap));
+    }
+    onWidthChanged: Qt.callLater(refit)
+    onWantedChanged: { fitBase = wanted; Qt.callLater(refit); }
+    // magnification: with icons shrunk to fit, the one under the pointer still
+    // swells back towards the chosen size, as macOS's does (none at zoom 0)
+    readonly property real peak: Math.round((Settings.data.dockZoom || 0) > 0
+        ? Math.max(base * (1 + Settings.data.dockZoom), crowded ? wanted : 0) : base)
     property real pointerX: -1000
     function sizeAt(centerX) {
         if (!hover.hovered)
@@ -225,7 +323,6 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, dock.width + 120)   // under the dock, not the whole screen's edge
         height: Theme.px(4)
-        HoverHandler { id: edgeHover }
         // a drag gives no hover: carrying a file to the edge raises the dock too
         DropArea { anchors.fill: parent; onEntered: { win.dragging = true; dragOff.restart(); } }
     }
@@ -244,6 +341,11 @@ PanelWindow {
         y: win.shown ? parent.height - height - 10 : parent.height + 4
         Behavior on y { NumberAnimation { duration: Theme.mot(200); easing.type: Easing.OutCubic } }
         Behavior on width { NumberAnimation { duration: Theme.mot(90) } }
+        // the gaps between tiles and the base's ends: the wheel moves along the apps there too
+        WheelHandler {
+            enabled: win.overflow
+            onWheel: e => win.wheelApps(e)
+        }
     }
 
     MouseArea {
@@ -261,6 +363,8 @@ PanelWindow {
     }
     Row {
         id: row
+        // a tile appearing or going (a workspace, the rotate tile) can change the fit
+        onWidthChanged: Qt.callLater(win.refit)
         focus: Ui.dockFocus
         // Escape: a menu first, then the dock gives the keyboard back; Home/End jump to the ends
         Keys.onPressed: e => {
@@ -393,6 +497,7 @@ PanelWindow {
             Icon { anchors.centerIn: parent; name: "view-app-grid"; size: parent.width * 0.5; color: appsTile.on ? Theme.accent : Theme.text }
         }
 
+        ScrollTile { id: prevApps; back: true; count: win.hiddenBefore }
         Repeater {
             model: win.phone ? win.items.filter(x => x.pinned).slice(0, 5) : win.items
             Item {
@@ -417,9 +522,15 @@ PanelWindow {
                     // whether this one is a pin, so the reader matches the eye
                     + (modelData.windows.length ? ", " + (modelData.windows.length === 1 ? Tr.t("1 window") : Tr.t("%1 windows", modelData.windows.length)) : "")
                     + (modelData.pinned ? ", " + Tr.t("Pinned") : "")
+                    + (cell.locked ? ", " + Tr.t("Kept open") : "")
                 Accessible.onPressAction: win.activate(modelData)
                 // the cell's centre in the row, at base size (stable, so the curve does not chase itself)
-                readonly property real restCenter: controls.width + row.spacing + index * (win.base + row.spacing) + win.base / 2
+                readonly property bool isAppCell: true                    // refit counts the apps itself
+                readonly property bool locked: modelData.windows.length > 0 && AppLocks.isLocked(modelData.windows[0])
+                readonly property int slot: index - win.hiddenBefore      // its place among the apps shown
+                visible: !win.overflow || (slot >= 0 && slot < win.appsCap)
+                readonly property real restCenter: controls.width + row.spacing + (win.overflow ? prevApps.width + row.spacing : 0)
+                    + slot * (win.base + row.spacing) + win.base / 2
                 readonly property real size: win.sizeAt(restCenter)
                 width: size
                 height: size
@@ -459,6 +570,21 @@ PanelWindow {
                         color: Theme.accent
                         Behavior on width { NumberAnimation { duration: Theme.anim } }
                     }
+                }
+                // kept open by Close all (Services/AppLocks): a small lock, as on Android's card
+                Rectangle {
+                    visible: cell.locked
+                    anchors.left: icon.left
+                    anchors.top: icon.top
+                    anchors.topMargin: -2
+                    anchors.leftMargin: -2
+                    width: Math.max(Theme.px(14), cell.size * 0.36)
+                    height: width
+                    radius: width / 2
+                    color: Theme.bg
+                    border.width: 1
+                    border.color: Theme.stroke
+                    Icon { anchors.centerIn: parent; name: "changes-prevent-symbolic"; size: parent.width * 0.62; color: Theme.accent }
                 }
                 // unread notifications (macOS's red badge, Android's dot)
                 Rectangle {
@@ -581,6 +707,11 @@ PanelWindow {
                     onExited: hoverPeek.cancel()
                     onPressAndHold: win.setMenu(cell.index, tileFocus)
                     onWheel: w => {
+                        // more apps than fit: the wheel moves along them
+                        if (win.overflow) {
+                            win.wheelApps(w);
+                            return;
+                        }
                         const ids = cell.modelData.windows.filter(x => !Niri.isMinimised(x)).map(x => x.id).sort((p, q) => p - q);
                         if (!ids.length)
                             return;
@@ -678,6 +809,9 @@ PanelWindow {
                                 { label: cell.modelData.pinned ? "Unpin from dock" : "Pin to dock", show: !!cell.modelData.entry, run: () => win.togglePin(cell.modelData) },
                                 { label: Tr.t("Move left"), show: cell.modelData.pinned && cell.pinIndex > 0, run: () => win.movePin(cell.modelData, -1) },
                                 { label: Tr.t("Move right"), show: cell.modelData.pinned && cell.pinIndex < Settings.data.dockPinned.length - 1, run: () => win.movePin(cell.modelData, 1) },
+                                // Android's lock: "Close all" (the overview's) leaves a kept app open
+                                { label: cell.locked ? Tr.t("Let Close all close it") : Tr.t("Keep open when closing all"), show: cell.modelData.windows.length > 0,
+                                  run: () => AppLocks.toggle(cell.modelData.windows[0].app_id) },
                                 { label: cell.modelData.windows.length > 1 ? "Close " + cell.modelData.windows.length + " windows" : "Close window", sep: true, danger: true, show: cell.modelData.windows.length > 0, run: () => win.closeAll(cell.modelData) }
                             ].filter(x => x.show)
                             Rectangle {
@@ -694,7 +828,9 @@ PanelWindow {
                                 color: item.containsMouse ? Theme.hover : "transparent"
                                 Accessible.role: Accessible.MenuItem
                                 Accessible.name: modelData.label
-                                Accessible.onPressAction: { modelData.run(); if (!modelData.keep) { win.setMenu(-1); tileFocus.forceActiveFocus(Qt.TabFocusReason); } }
+                                // what it needs taken first: an entry that changes the menu (the lock's
+                                // label) rebuilds it, and this delegate is gone once run returns
+                                Accessible.onPressAction: { const d = win, f = tileFocus, e = modelData; e.run(); if (!e.keep) { d.setMenu(-1); f.forceActiveFocus(Qt.TabFocusReason); } }
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: 10
@@ -710,7 +846,7 @@ PanelWindow {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: { parent.modelData.run(); if (!parent.modelData.keep) { win.setMenu(-1); tileFocus.forceActiveFocus(Qt.TabFocusReason); } }
+                                    onClicked: { const d = win, f = tileFocus, e = parent.modelData; e.run(); if (!e.keep) { d.setMenu(-1); f.forceActiveFocus(Qt.TabFocusReason); } }
                                 }
                                 KeyFocus { radius: Theme.px(8); onActivated: { parent.modelData.run(); if (!parent.modelData.keep) { win.setMenu(-1); tileFocus.forceActiveFocus(Qt.TabFocusReason); } } }
                             }
@@ -730,6 +866,7 @@ PanelWindow {
 
         // the shelf (Yoink's, in the dock): drop files here to keep them for later;
         // they wait at the top of the sidebar's Shelf, and drag out from there
+        ScrollTile { id: nextApps; back: false; count: win.hiddenAfter }
         DockTile {
             id: shelfTile
             visible: !win.phone
@@ -888,6 +1025,44 @@ PanelWindow {
 
     // an app-sized square for the dock's own controls: a soft translucent tile,
     // tinted with the accent when it is "on", lifted a touch under the pointer
+    // the ends of the apps when not all fit: which way, and how many are there
+    component ScrollTile: Item {
+        id: st
+        property bool back: false
+        property int count: 0
+        readonly property bool isScroll: true
+        visible: win.overflow
+        width: Math.round(win.base * 0.6)
+        height: win.base
+        opacity: count > 0 ? 1 : 0.35
+        Accessible.role: Accessible.Button
+        Accessible.name: back ? Tr.t("%1 more apps before", count) : Tr.t("%1 more apps after", count)
+        function page() { win.scrollApps((st.back ? -1 : 1) * Math.max(1, win.appsCap - 1)); }
+        Accessible.onPressAction: page()
+        Column {
+            anchors.centerIn: parent
+            spacing: 0
+            Icon { anchors.horizontalCenter: parent.horizontalCenter; name: st.back ? "go-previous" : "go-next"; size: win.base * 0.4; color: stArea.containsMouse ? Theme.accent : Theme.text }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: st.count > 0
+                text: String(st.count)
+                color: Theme.dim
+                font.family: Theme.font
+                font.pixelSize: Math.max(Theme.type("caption") - 2, win.base * 0.26)
+            }
+        }
+        MouseArea {
+            id: stArea
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: st.count > 0
+            cursorShape: Qt.PointingHandCursor
+            onClicked: st.page()
+            onWheel: w => win.wheelApps(w)
+        }
+        KeyFocus { name: st.Accessible.name; onActivated: st.page() }
+    }
     component DockTile: Item {
         id: tile
         property bool on: false

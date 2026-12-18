@@ -48,13 +48,16 @@ Variants {
             && (!Settings.data.dock || Settings.data.dockVisibility === "hide")
         // the surface starts at the screen's edge, so a hidden bar can be
         // called back by resting the pointer there; the bar itself sits 8 px in
-        margins { left: 10; right: 10 }
+        // a window filling the screen: the bar meets the edge, the whole width,
+        // square - no strip of wallpaper around it (Services/Hiding.filled)
+        readonly property bool attached: Hiding.filled(output)
+        margins { left: attached ? 0 : 10; right: attached ? 0 : 10 }
         implicitHeight: Theme.barHeight + 8
         // always | smart (in view, keeps its space, steps aside for a window over
         // it) | hide (until the pointer asks): Services/Hiding
         readonly property string mode: Settings.data.barVisibility
         exclusionMode: mode === "hide" ? ExclusionMode.Ignore : ExclusionMode.Normal
-        exclusiveZone: mode === "hide" || covered ? 0 : Theme.barHeight + 16     // stepped aside: the window gets the edge back (Latte's dodge)
+        exclusiveZone: mode === "hide" || covered ? 0 : attached ? implicitHeight : Theme.barHeight + 16     // stepped aside: the window gets the edge back (Latte's dodge)
         readonly property bool covered: mode === "smart" && Hiding.covered(output, edge, Theme.barHeight + 16 + 2, modelData.height)
         // the Island rides on the bar: when it has something to ask or show, the bar comes back with it
         // the keyboard in the bar (IPC focusBar): this screen's bar, the one being worked on
@@ -172,8 +175,9 @@ Variants {
             focus: bar.keyed
             Keys.onEscapePressed: Ui.barFocus = false
             anchors.fill: parent
-            anchors.topMargin: Theme.px(8)
-            anchors.bottomMargin: Theme.px(8)
+            anchors.topMargin: bar.attached ? 0 : Theme.px(8)
+            anchors.bottomMargin: bar.attached ? 0 : Theme.px(8)
+            radius: bar.attached ? 0 : Theme.radius
             opacity: bar.shown ? 1 : 0
             // hidden, it slides out over the edge it sits on
             transform: Translate {
@@ -641,7 +645,7 @@ Variants {
                                 icon: "window-maximize-symbolic"
                                 tip: Tr.t("Click to maximise · Hold or Super+Z for window layout")
                                 accessibleName: Tr.t("Maximise")
-                                onClicked: Niri.action("maximize-column")
+                                onClicked: Niri.action("maximize-window-to-edges")    // edge to edge: no gaps round a maximized window
                                 onPressAndHold: Ui.toggleWindowLayouts()
                             }
                             IconButton { size: Theme.px(22); icon: "window-close-symbolic"; tip: Tr.t("Close (Super+Q)"); onClicked: Niri.focusedWindowId !== null ? Niri.action("close-window", "--id", String(Niri.focusedWindowId)) : Niri.action("close-window") }
@@ -649,8 +653,21 @@ Variants {
                     }
                     // a handler, not a MouseArea child: a child sized to the Row
                     // feeds the Row's own width back into itself (it hung the shell)
+                    // a click opens the window's menu; a double-click maximizes it (or
+                    // gives it back its size), as a title bar does everywhere. The menu
+                    // waits out the double-click time, so a double-click never flashes it.
                     TapHandler {
-                        onTapped: {
+                        onSingleTapped: titleTap.restart()
+                        onDoubleTapped: {
+                            titleTap.stop();
+                            if (Niri.focusedWindowId !== null)
+                                Niri.action("maximize-window-to-edges", "--id", String(Niri.focusedWindowId));
+                        }
+                    }
+                    Timer {
+                        id: titleTap
+                        interval: Math.min(Qt.styleHints.mouseDoubleClickInterval, 300)
+                        onTriggered: {
                             Ui.closeAll();
                             Ui.windowMenuX = titleChip.mapToItem(null, 0, 0).x + 10;
                             Ui.windowMenu = true;
@@ -661,7 +678,7 @@ Variants {
                         name: Tr.t("This window")
                         onActivated: { Ui.closeAll(); Ui.windowMenuX = titleChip.mapToItem(null, 0, 0).x + 10; Ui.windowMenu = true; }
                     }
-                    Hint { text: Tr.t("This window - click for snapping, moving and more"); keys: Tr.t("click") }
+                    Hint { text: Tr.t("This window - click for snapping, moving and more, double-click to maximize"); keys: Tr.t("click") }
                 }
             }
 

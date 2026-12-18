@@ -15,7 +15,10 @@ What it rewrites, and only that:
     -> `width: Theme.px(320)`
   - a text size: `font.pixelSize: 13 * Theme.fontScale` / `(13 * Theme.fontScale)`
     -> `Theme.px(13) * Theme.fontScale`
-Left alone: 0, 1 and 2 (hairlines and nothing), numbers inside expressions,
+Left alone: lines between `// ui-scale: off` and `// ui-scale: on` - a drawing in
+its own fixed design space that a `scale:` already sizes (GamepadVisual: 440x270
+scaled by pad.width / 440; Theme.px inside it scaled it twice),
+0, 1 and 2 (hairlines and nothing), numbers inside expressions,
 JS object literals (`{ width: 300, ... }` - data, not layout), and shani/Services
 (numbers there are data: window widths written into niri's config, sample rates).
 
@@ -60,9 +63,12 @@ def in_js_object(line, start):
 def convert(text):
     out = []
     count = 0
+    off = False
     for line in text.split("\n"):
         stripped = line.lstrip()
-        if stripped.startswith("//") or stripped.startswith("*"):
+        if stripped.startswith("// ui-scale:"):
+            off = stripped.split(":", 1)[1].strip().startswith("off")
+        if off or stripped.startswith("//") or stripped.startswith("*"):
             out.append(line)
             continue
 

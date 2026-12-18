@@ -90,6 +90,16 @@ Singleton {
         recentlyChanged = [];
         save();
     }
+    // Default changes a file has not been through yet (defaultsRevision), applied
+    // to the file's values. 1: the top bar no longer hides by default - a bar
+    // still on the old "smart" default comes back to stay.
+    function migrate(file) {
+        if (!(file.defaultsRevision >= 1)) {
+            if (file.barVisibility === "smart")
+                file.barVisibility = "always";
+            file.defaultsRevision = 1;
+        }
+    }
     function applyOutside(text) {
         let file = {};
         try {
@@ -100,6 +110,8 @@ Singleton {
         // before visibility had three ways: an auto-hidden dock stays hidden
         if (file.dockVisibility === undefined && file.dockAutoHide === true)
             file.dockVisibility = "hide";
+        // read at startup too (probe): it must agree with view.onLoaded's migration
+        migrate(file);
         for (const k of Object.keys(defaults)) {
             const v = file[k] !== undefined ? file[k] : defaults[k];
             if (JSON.stringify(adapter[k]) !== JSON.stringify(v))
@@ -152,9 +164,20 @@ Singleton {
                 const kept = root.path + ".unreadable-" + Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss");
                 Quickshell.execDetached(["sh", "-c", 'cp -- "$1" "$2" && notify-send -a Settings -i dialog-warning "Settings could not be read" "The defaults are in use. Your file was kept as $2"', "sh", root.path, kept]);
             }
+            // revision 1: the top bar no longer hides by default. A bar still on the
+            // old default comes back to stay. Set before `loaded`, so it is no save
+            // of its own: it is written with the next change, and a bar the person
+            // makes smart after that is theirs and kept.
+            const m = { barVisibility: adapter.barVisibility, defaultsRevision: adapter.defaultsRevision };
+            migrate(m);
+            adapter.barVisibility = m.barVisibility;
+            adapter.defaultsRevision = m.defaultsRevision;
             root.loaded = true;
         }
-        onLoadFailed: root.loaded = true    // no file yet: defaults apply
+        onLoadFailed: {                     // no file yet: defaults apply, already the latest
+            adapter.defaultsRevision = 1;
+            root.loaded = true;
+        }
         // loading the file is not a change: saving here once at startup can
         // overwrite an edit made just after launch (measured in the shell suite)
         onAdapterUpdated: if (root.loaded) root.save()
@@ -217,7 +240,11 @@ Singleton {
             // and Dash-to-Dock's default) | hide (until the pointer asks)
             property string dockVisibility: "smart"
             property bool leftRail: true                 // the workspaces down the left edge (else in the dock)
-            property string barVisibility: "smart"     // as the dock: stays, but steps aside for a maximized window
+            property var lockedApps: []                 // apps "Close all" leaves open (Services/AppLocks), by window app id
+            // always (the default: the bar never hides) | smart (steps aside only for a
+            // window over it) | hide. Before revision 1 the default was smart.
+            property string barVisibility: "always"
+            property int defaultsRevision: 0          // which default changes this file has been through (view.onLoaded)
             // which edge the bar is on: "auto" (the screen's kind decides - a
             // classroom board's bar is at the bottom, within reach) | "top" | "bottom"
             property string barEdge: "auto"

@@ -30,6 +30,12 @@ as your task allows.
   screenshots in `out/shots/` (look at them). `render=matrix[:kinds]` renders
   every screen kind. A phone: `SHANI_WIDTH=412 SHANI_SCREEN=915`;
   `SHANI_APPS=a,b` limits the apps / apps-phone parts.
+- Real mouse input in the nested session: `dev/vpointer.py` (niri's
+  wlr-virtual-pointer: move, click/double/right/middle, wheel, drag). IPC
+  alone missed a dock edge reveal that never fired and a dock click that
+  launched nothing; `shell=dock` and `shell=pointer` use it. AT-SPI centres are
+  relative to each layer surface: add the surface's offset (see pointer.sh).
+  Touchpad and touch cannot be faked here (no virtual touch device in niri).
 - The box has a memory ceiling (`SHANI_CHECK_MEMORY`, 6g): a layout loop once
   took qs to 12 GB and the host's OOM killer chose from the desktop.
 - After adding strings: `python3 tools/i18n.py extract`. After adding a

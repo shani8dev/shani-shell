@@ -106,3 +106,34 @@ def test_terminal_apps_run_in_the_terminal(app):
     make("tui", "Terminal=true\n")
     res, ran = run("tui", "--args", "--hello")
     assert res["how"] == "terminal" and ran["argv"] == ["--hello"]
+
+
+def test_an_app_outlives_the_shells_pipes(tmp_path):
+    """GLib handed the app launch-app's own stdout and stderr - the shell's pipes.
+    The shell closes them when launch-app exits, and the app's next output killed
+    it with SIGPIPE: a click on the dock opened nothing. The app must get its own."""
+    data = tmp_path / "share"
+    (data / "applications").mkdir(parents=True)
+    alive = tmp_path / "alive"
+    prog = tmp_path / "chatty.py"
+    prog.write_text(f"#!{sys.executable}\nimport sys, time\ntime.sleep(0.6)\n"
+                    f"print('starting up', flush=True)\nprint('a warning', file=sys.stderr, flush=True)\n"
+                    f"open('{alive}', 'w').write('yes')\n")
+    prog.chmod(0o755)
+    (data / "applications" / "chatty.desktop").write_text(
+        f"[Desktop Entry]\nType=Application\nName=chatty\nExec={prog}\n")
+    env = {**os.environ, "XDG_DATA_HOME": str(data), "XDG_DATA_DIRS": str(data),
+           "SHANI_SWITCHEROOCTL": str(fake_switcheroo(tmp_path)), "SHANI_LAUNCH_SCOPED": "1"}
+    # as the shell's Process does: read the result line, then close the pipes
+    p = subprocess.Popen([sys.executable, str(BRIDGE), "chatty"], stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, env=env)
+    line = p.stdout.readline()
+    p.wait(timeout=20)
+    p.stdout.close()
+    p.stderr.close()
+    assert json.loads(line)["ok"]
+    for _ in range(50):
+        if alive.exists():
+            break
+        time.sleep(0.1)
+    assert alive.exists(), "the app died writing to the shell's closed pipe"

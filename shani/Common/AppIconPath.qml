@@ -14,7 +14,9 @@ QtObject {
         return name ? name : (fallback || "");
     }
     // pathFor: "" when none, file:// for absolute paths, else icon theme answer.
-    // fallback: false for none, true for theme placeholder, or an icon name.
+    // fallback: true = "" when the theme lacks it (Quickshell's check), false =
+    // image://icon/<name> unchecked (the theme's placeholder when missing), or an
+    // icon name to use instead.
     function pathFor(entry, fallback) {
         if (!entry)
             return "";

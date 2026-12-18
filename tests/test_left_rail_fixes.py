@@ -16,13 +16,16 @@ def test_left_rail_uses_the_left_edge_only():
 
 
 def test_left_rail_reserves_its_strip_and_is_one_per_screen():
-    # a window is never tiled under it (unless the rail has dodged for a
-    # maximized window, releasing the strip), and it does not hop between outputs
+    # a window is never tiled under it, and it does not hop between outputs.
+    # A window maximized to the edges gets the strip back (the rail waits at the
+    # edge), and it slides aside for a floating window over it; the edge brings
+    # it back (dev/shell-parts/dock.sh checks both live).
     assert "exclusionMode: ExclusionMode.Normal" in RAIL
-    assert "exclusiveZone: dodged ? 0 : implicitWidth" in RAIL
-    assert "Hiding.maximized(modelData.name)" in RAIL
+    assert "exclusiveZone: filled ? 0 : implicitWidth" in RAIL
+    assert "function maximized" not in (ROOT / "shani/Services/Hiding.qml").read_text()
+    assert "Hiding.coveredLeft(modelData.name" in RAIL
     assert "model: Quickshell.screens" in RAIL
-    assert "mask: Region { item: card }" in RAIL
+    assert "mask: Region { item: rail.shown ? card : edge }" in RAIL
 
 
 def test_the_dock_and_the_rail_never_both_show_workspaces():

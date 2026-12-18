@@ -23,12 +23,13 @@ Item {
         source: {
             if (root.name === "")
                 return "";
-            // no fallback (false): with true, iconPath always answers with the
-            // theme's missing-icon placeholder, the || chain never runs, and a
-            // name the theme lacks paints as an empty white square
+            // check = true: "" for a name the theme lacks, so the || chain runs.
+            // With false iconPath answers image://icon/<name> whether or not the
+            // icon exists (measured, Quickshell 0.3), and the theme's placeholder
+            // was painted instead of the next choice.
             const sym = root.name.endsWith("-symbolic") ? root.name : root.name + "-symbolic";
-            return Quickshell.iconPath(sym, false) || Quickshell.iconPath(root.name.replace(/-symbolic$/, ""), false)
-                || Quickshell.iconPath("dialog-question-symbolic", false);
+            return Quickshell.iconPath(sym, true) || Quickshell.iconPath(root.name.replace(/-symbolic$/, ""), true)
+                || Quickshell.iconPath("dialog-question-symbolic", true);
         }
         visible: false
     }

@@ -29,6 +29,9 @@ Item {
                                     : { a: "A", b: "B", x: "X", y: "Y" }
 
     // Drawn in a fixed 440×270 design space, scaled by the shell's ui scale.
+    // Its numbers are design units, not pixels: the scale below (pad.width is
+    // Theme.px(440)) sizes them, so Theme.px inside would scale them twice.
+    // ui-scale: off
     Item {
         width: 440
         height: 270
@@ -182,6 +185,7 @@ Item {
             }
         }
     }
+    // ui-scale: on
 
     Accessible.role: Accessible.StaticText
     Accessible.name: Tr.t("Game controller: buttons light as you press them, sticks move, triggers show their pressure")

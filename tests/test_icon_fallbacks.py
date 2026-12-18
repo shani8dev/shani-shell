@@ -1,7 +1,7 @@
 """Regressions in the icon fallback guards and the shipped brand mark.
 
 QML cannot run under pytest, but these are the bits that silently rot: an
-iconPath(..., true) that makes an emptiness guard dead, a generic fallback that
+unchecked iconPath(..., false) that makes an emptiness guard dead, a generic fallback that
 turns every missing glyph into a settings gear, and a logo that is installed but
 never drawn.
 """
@@ -16,18 +16,20 @@ def source(rel):
 
 
 def test_an_unknown_app_icon_can_fall_back_to_an_initial_tile():
-    """AppIcon keys its initial tile off path === "". With iconPath's fallback
-    flag on, every unknown icon returns the theme placeholder, so the guard
-    never fires and the tile is unreachable. Icon's own || chain needs the same
-    emptiness to try its next name."""
+    """AppIcon keys its initial tile off path === "", and Icon's || chain needs
+    the same emptiness to try its next name. Quickshell.iconPath(name, check):
+    check true answers "" for a name the theme lacks; false answers
+    image://icon/<name> regardless (measured in the dev image, Quickshell 0.3).
+    This test once demanded false, on the opposite belief, and every app without
+    an icon showed the theme's magenta-and-black placeholder in the rail and dock."""
     app = source("shani/Common/AppIcon.qml")
-    assert "pathFor(icon, false)" in app
-    assert "pathFor(icon, true)" not in app
+    assert "pathFor(icon, true)" in app
+    assert "pathFor(icon, false)" not in app
     assert 'visible: root.path === ""' in app
 
     icon = source("shani/Common/Icon.qml")
-    assert ", true)" not in icon
-    assert "Quickshell.iconPath(sym, false)" in icon
+    assert ", false)" not in icon
+    assert "Quickshell.iconPath(sym, true)" in icon
     assert "|| Quickshell.iconPath(" in icon
 
 

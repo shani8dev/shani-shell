@@ -14,10 +14,11 @@ Item {
     property real implicitSize: 32
     implicitWidth: implicitSize
     implicitHeight: implicitSize
-    // no fallback (false): with true, iconPath always answers with the theme's
-    // missing-image placeholder, so path is never "" and the initial tile below
-    // never renders for an app whose icon the theme does not know
-    readonly property string path: AppIconPath.pathFor(icon, false)
+    // check (true): "" for an icon the theme does not know, so the initial tile
+    // below renders. With false the path was image://icon/<id> for any id, and an
+    // app without an icon showed the theme's magenta-and-black placeholder (the
+    // rail and dock, measured with a window whose app id has no icon).
+    readonly property string path: AppIconPath.pathFor(icon, true)
 
     IconImage {
         anchors.fill: parent

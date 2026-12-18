@@ -106,7 +106,7 @@ PanelWindow {
         // clear of the bar: on a board the bar is at the bottom, so the sidebar
         // starts at the top instead of below a bar that is not there
         readonly property bool bottomBar: FormFactor.barEdge(win.screen.name) === "bottom"
-        // stepped aside for a maximized window (Services/Hiding): no bar to clear
+        // stepped aside (a smart or hidden bar, Services/Hiding): no bar to clear
         readonly property bool barGone: Hiding.barShown[win.screen ? win.screen.name : ""] === false
         // a phone: a shade down from the top, the whole width - it follows the
         // finger that pulled it from the top edge, as a phone's does; everywhere

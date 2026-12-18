@@ -42,6 +42,8 @@ PanelWindow {
         { id: "minimise", label: Tr.t("Minimise"), icon: "window-minimize", run: () => Niri.minimise(target.id) },
         { id: "fullscreen", label: Tr.t("Fullscreen"), icon: "view-fullscreen", run: () => Niri.action("fullscreen-window", "--id", target.id) },
         { id: "pin", label: Niri.isPinned(target.id) ? Tr.t("Only on this workspace") : Tr.t("Show on all workspaces"), icon: "view-pin", run: () => Niri.togglePinned(target.id) },
+        // Android's lock: the overview's "Close all" leaves this app open (Services/AppLocks)
+        { id: "keep", label: AppLocks.isLocked(target) ? Tr.t("Let Close all close it") : Tr.t("Keep open when closing all"), icon: AppLocks.isLocked(target) ? "changes-allow" : "changes-prevent", run: () => AppLocks.toggle(target.app_id) },
         { id: "float", sep: true, label: target.is_floating ? Tr.t("Tile") : Tr.t("Float"), icon: "window-restore", run: () => Niri.action("toggle-window-floating", "--id", target.id) },
         { id: "maximize", label: Tr.t("Maximize column"), icon: "window-maximize", run: () => { Niri.action("focus-window", "--id", target.id); Niri.action("maximize-column"); } },
         { id: "center", label: Tr.t("Center"), icon: "zoom-fit-best", run: () => { Niri.action("focus-window", "--id", target.id); Niri.action("center-column"); } },

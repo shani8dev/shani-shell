@@ -79,7 +79,7 @@ PanelWindow {
                 { label: Tr.t("Close"), icon: "window-close", act: () => Niri.action("close-window") },
                 { label: Tr.t("Fullscreen"), icon: "view-fullscreen", act: () => Niri.action("fullscreen-window") },
                 { label: Tr.t("Float"), icon: "window-restore", act: () => Niri.action("toggle-window-floating") },
-                { label: Tr.t("Maximize"), icon: "window-maximize", act: () => Niri.action("maximize-column") },
+                { label: Tr.t("Maximize"), icon: "window-maximize", act: () => Niri.action("maximize-window-to-edges") },
                 { label: Tr.t("Center"), icon: "zoom-fit-best", act: () => Niri.action("center-column") }
             ] },
             { label: Tr.t("Workspaces"), icon: "view-grid", children: ws.map(w => (

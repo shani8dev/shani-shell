@@ -4,6 +4,9 @@
 // There is no "free RAM" button on purpose: Linux keeps spare memory as file
 // cache and hands it back the moment an app asks, so emptying it only makes
 // the next launch slower. Closing what you no longer use is what frees memory.
+// As Android's lock in Recents, an app can be kept: "Close all" leaves its
+// windows open (Services/AppLocks). niri draws the overview's window cards, so
+// the open apps are listed here, each with its lock.
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
@@ -28,6 +31,11 @@ PanelWindow {
     Region { id: cardRegion; item: card; radius: card.radius }
 
     readonly property var windows: Object.values(Niri.windows)
+    readonly property var closing: AppLocks.closable(windows)          // what Close all closes
+    readonly property int kept: windows.length - closing.length
+    // the open apps, one row each: [{ key, entry, count }]
+    readonly property var openApps: Object.keys(Taskbar.running).filter(k => k !== "").sort().map(k =>
+        ({ key: k, entry: Taskbar.entryOf(k), count: Taskbar.running[k].length }))
     property bool _watching: false
     onVisibleChanged: { if (closeAllConfirm) closeAllConfirm.disarm(); if (visible && !_watching) { TopProcesses.requestWatch(); _watching = true; } else if (!visible && _watching) { TopProcesses.releaseWatch(); _watching = false; } }
     Component.onCompleted: { if (visible) { TopProcesses.requestWatch(); _watching = true; } }  // made on first use, already visible
@@ -96,17 +104,51 @@ PanelWindow {
                     Text { text: modelData.mem.toFixed(1) + "%"; color: Theme.dim; font.family: Theme.font; font.pixelSize: Theme.type("body"); font.features: { "tnum": 1 } }
                 }
             }
+            Text { visible: win.openApps.length > 0; text: Tr.t("Open apps"); color: Theme.dim; font.family: Theme.font; font.pixelSize: Theme.type("small") }
+            Repeater {
+                model: win.openApps
+                RowLayout {
+                    id: appRow
+                    required property var modelData
+                    readonly property string name: modelData.entry ? modelData.entry.name : modelData.key
+                    readonly property bool locked: AppLocks.isLockedId(modelData.key)
+                    Layout.fillWidth: true
+                    spacing: Theme.px(8)
+                    AppIcon {
+                        implicitSize: Theme.px(20)
+                        icon: appRow.modelData.entry ? appRow.modelData.entry.icon : appRow.modelData.key
+                        name: appRow.name
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: appRow.modelData.count > 1 ? appRow.name + " (" + appRow.modelData.count + ")" : appRow.name
+                        color: Theme.text
+                        font.family: Theme.font
+                        font.pixelSize: Theme.type("body")
+                    }
+                    IconButton {
+                        size: Theme.px(28)
+                        icon: appRow.locked ? "changes-prevent-symbolic" : "changes-allow-symbolic"
+                        on: appRow.locked
+                        tip: appRow.locked ? Tr.t("Kept open by Close all - click to let it close") : Tr.t("Keep open when closing all")
+                        accessibleName: appRow.locked ? Tr.t("%1 is kept open", appRow.name) : Tr.t("Keep %1 open", appRow.name)
+                        onClicked: AppLocks.toggle(appRow.modelData.key)
+                    }
+                }
+            }
             ConfirmButton {
                 id: closeAllConfirm
                 Layout.fillWidth: true
                 implicitHeight: Math.max(Theme.px(36), Theme.touchTarget)
-                visible: win.windows.length > 0
-                text: Tr.t("Close all windows")
-                armedText: Tr.t("Close %1 windows — click again", win.windows.length)
+                visible: win.closing.length > 0
+                text: win.kept > 0 ? Tr.t("Close all but the kept ones") : Tr.t("Close all windows")
+                armedText: win.kept > 0 ? Tr.t("Close %1 windows, keep %2 — click again", win.closing.length, win.kept)
+                    : Tr.t("Close %1 windows — click again", win.closing.length)
                 kind: closeAllConfirm.armed ? "danger" : "outline"
                 interval: 4000
                 onConfirmed: {
-                    for (const w of win.windows)
+                    for (const w of win.closing)       // the kept apps' windows stay
                         Niri.action("close-window", "--id", w.id);
                 }
             }

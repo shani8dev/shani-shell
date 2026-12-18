@@ -27,7 +27,7 @@ def test_appicon_defines_both_helpers():
     assert "function nameFor(" in helper
     assert "function pathFor(" in helper
     # the visual component still works: path now routes through AppIconPath
-    assert "readonly property string path: AppIconPath.pathFor(icon, false)" in text
+    assert "readonly property string path: AppIconPath.pathFor(icon, true)" in text
     assert "IconImage {" in text
 
 
