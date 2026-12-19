@@ -2667,7 +2667,7 @@ AppWindow {
         // the file's SHA-256 (KAAL's Inspector checksum), streamed by the
         // bridge on demand: one regular file only, never for a folder
         property string sha256: ""
-        readonly property bool hashable: !p.loading && p.path && p.path.indexOf("/") === 0 && p.type !== "folder" && !p.linkTarget
+        readonly property bool hashable: !!(!p.loading && p.path && p.path.indexOf("/") === 0 && p.type !== "folder" && !p.linkTarget)
         function probeHash() {
             propsBox.sha256 = "";
             if (!propsBox.hashable) return;

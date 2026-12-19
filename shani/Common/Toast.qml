@@ -26,7 +26,9 @@ Rectangle {
     onMessageChanged: {
         if (message !== "") {
             _live = true; opacity = 1; dismiss.restart();
-            Qt.accessibleAnnounce(message, Qt.LowPriority);
+            // a screen reader says it without moving focus (Qt 6.8's attached
+            // Accessible.announce; there is no Qt.accessibleAnnounce - it threw)
+            root.Accessible.announce(message, Accessible.Polite);
         } else opacity = 0;
     }
     Component.onCompleted: if (message !== "") { _live = true; opacity = 1; dismiss.restart(); }

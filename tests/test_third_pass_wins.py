@@ -56,7 +56,9 @@ def test_accessibility_wins():
     toast = read("shani/Common/Toast.qml")
     slider = read("shani/Common/SliderRow.qml")
     shell = read("shani/shell.qml")
-    assert "Qt.accessibleAnnounce(message" in toast
+    # Qt 6.8+ attached method: Qt.accessibleAnnounce does not exist and threw on every toast
+    assert "root.Accessible.announce(message, Accessible.Polite)" in toast
+    assert "Qt.accessibleAnnounce" not in toast
     assert "Accessible.role: Accessible.Slider" in slider
     # the slider now exposes a human-readable name, falling back to the icon-derived
     # one only when no label was supplied (pass-18 a11y fix)
