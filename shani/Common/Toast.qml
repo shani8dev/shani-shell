@@ -27,7 +27,7 @@ Rectangle {
         if (message !== "") {
             _live = true; opacity = 1; dismiss.restart();
             // a screen reader says it without moving focus (Qt 6.8's attached
-            // Accessible.announce; there is no Qt.accessibleAnnounce - it threw)
+            // Accessible.announce - the Qt global has no announce function)
             root.Accessible.announce(message, Accessible.Polite);
         } else opacity = 0;
     }
