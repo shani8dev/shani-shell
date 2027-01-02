@@ -32,6 +32,10 @@ Singleton {
         case "temp-program": return Tr.t("Starts a program from a temporary folder");
         case "unpinned": return Tr.t("Always fetches the newest version, whatever it is");
         case "key": return Tr.t("Has a secret key written in it");
+        case "tool-poison": return Tr.t("Hides override tags inside a tool description");
+        case "exfil-webhook": return Tr.t("Points at a drop-off site often used to send data out");
+        case "keychain-grab": return Tr.t("Reads saved passwords, browser cookies, or the keychain");
+        case "fake-prompt": return Tr.t("Opens a script dialog asking for a password");
         }
         return code;
     }

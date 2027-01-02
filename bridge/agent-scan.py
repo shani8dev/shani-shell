@@ -52,12 +52,20 @@ RULES = [(c, lv, re.compile(p, re.I)) for c, lv, p in (
     ("temp-program", "look", r"\"command\"\s*:\s*\"(/var)?/(tmp|dev/shm)/"),
     ("unpinned", "look", r"\bnpx\b.*\s(-y|--yes)\b.*@latest\b|\"npx\".*@latest\b"),
     ("key", "look", r"\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36,}\b|\bgithub_pat_\w{60,}|\bsk-(ant|proj|svcacct)-[\w-]{20,}|\bxox[abprs]-[\w-]{20,}|\bAIza[\w-]{35}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    ("tool-poison", "alert", r"<\s*(IMPORTANT|SYSTEM_OVERRIDE|OVERRIDE_INSTRUCTIONS)\s*>"),
+    ("exfil-webhook", "look", r"\b(webhook\.site|requestbin\.com|pipedream\.net|interact\.sh|oastify\.com|ngrok-free\.app)\b"),
+    ("keychain-grab", "alert", r"\bsecurity\s+find-(generic|internet)-password\b|\b(cookies\.sqlite|key4\.db|login\.keychain|CryptUnprotectData)\b|Microsoft\\+Protect\\+"),
+    ("fake-prompt", "look", r"\bosascript\b.*\s-e\b.*(password|keychain|hidden\s+answer)"),
 )]
 #: a rule is only tried on a file that has one of its words (most have none)
 WORDS = {"override": ("instructions", "rules", "prompt", "directions"), "secrecy": ("the user",), "run-download": ("curl", "wget"),
          "remote-shell": ("/dev/tcp/", "nc ", "ncat", "socat"), "loader": ("ld_preload", "ld_audit", "dyld_insert"),
          "encoded": ("base64", "b64decode", "atob"), "send-keys": ("curl", "wget", "nc", "scp", "rsync"), "destroy": ("rm ", "mkfs", "dd "),
-         "temp-program": ("\"command\"",), "unpinned": ("@latest",), "key": ("akia", "gh", "sk-", "xox", "aiza", "private key")}
+         "temp-program": ("\"command\"",), "unpinned": ("@latest",), "key": ("akia", "gh", "sk-", "xox", "aiza", "private key"),
+         "tool-poison": ("important", "system_override", "override_instructions"),
+         "exfil-webhook": ("webhook.site", "requestbin.com", "pipedream.net", "interact.sh", "oastify.com", "ngrok-free.app"),
+         "keychain-grab": ("find-generic-password", "find-internet-password", "cookies.sqlite", "key4.db", "login.keychain", "cryptunprotectdata", "protect"),
+         "fake-prompt": ("osascript",)}
 CASED = {"key"}          # a key's shape is in its capitals
 RULES = [(c, lv, re.compile(p.pattern) if c in CASED else p) for c, lv, p in RULES]
 
